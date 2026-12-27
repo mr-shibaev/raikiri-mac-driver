@@ -272,6 +272,8 @@ With `--times` every button line carries its wall-clock time, to compare with an
 - `Tools/probe/` - `raikiri-probe`.
 - `Tools/icon/` - draws the app's icon from the app's own picture of the controller;
   `make icon` writes it into `App/Assets.xcassets`.
+- `.github/workflows/ci.yml` - on every push GitHub runs `make test` and the unsigned
+  `make build`.
 - `project.yml` - the XcodeGen spec. The Xcode project is generated from it and is not committed.
 
 ## Development

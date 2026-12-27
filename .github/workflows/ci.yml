@@ -1,0 +1,20 @@
+# Runs on every push and pull request: the tests, then a compile check of the driver and the app.
+# Nothing is signed here and no secret is used; an unsigned driver cannot be loaded, so this
+# says that the code builds, not that it works on a controller.
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    # The image with the Xcode this project is built with locally.
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo xcode-select -s /Applications/Xcode_27.3.app
+      - run: make test
+      - run: brew install xcodegen
+      # Any reverse-DNS prefix does for a build that is not signed.
+      - run: make build BUNDLE_ID_PREFIX=com.example.raikiri
