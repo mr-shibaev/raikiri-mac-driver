@@ -1,0 +1,161 @@
+// The app's own look. Surfaces are told apart by how light they are, not by outlines: the higher
+// a surface sits, the lighter it is. One accent, the color of the controller's own light strips.
+
+import SwiftUI
+
+enum Theme {
+    /// What is sunk in: the sidebar, the track of a choice, the buttons on the controller's picture.
+    static let well = Color(red: 0.043, green: 0.043, blue: 0.059)
+    static let background = Color(red: 0.071, green: 0.071, blue: 0.09)
+    static let panel = Color(red: 0.11, green: 0.11, blue: 0.137)
+    static let raised = Color(red: 0.165, green: 0.165, blue: 0.204)
+    static let line = Color.white.opacity(0.1)
+    /// A calm violet: the full brightness of the strips tires the eyes on a dark page.
+    static let accent = Color(red: 0.6, green: 0.49, blue: 0.86)
+    /// How wide the cards on the left and on the right of the controller's picture are.
+    static let sideWidth = 350.0
+}
+
+/// A page of the app: its title over its content. It is not wider or taller than reads well and
+/// sits in the middle of the window, so the title and the content are in the same place on
+/// every page.
+struct Page<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        GeometryReader { window in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(title).font(.title.weight(.semibold)).fontWidth(.expanded)
+                    content.frame(maxWidth: .infinity, maxHeight: 800, alignment: .topLeading)
+                }
+                .frame(maxWidth: 1360)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(24)
+                .frame(minHeight: max(window.size.height, 660))
+            }
+        }
+    }
+}
+
+/// A titled panel. With `fill` it takes all the height it is given, so that the panels of a row
+/// end on one line.
+struct Card<Content: View>: View {
+    let title: String
+    var fill = false
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).font(.headline).foregroundStyle(.secondary)
+            content
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: fill ? .infinity : nil, alignment: .topLeading)
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+/// A flat button in the app's colors; `lit` marks the chosen one of several, or the main action.
+struct PanelButton: ButtonStyle {
+    var lit = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.medium))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(
+                lit ? Theme.accent.opacity(configuration.isPressed ? 0.45 : 0.3) : Theme.raised,
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(lit ? Theme.accent : .white.opacity(configuration.isPressed ? 0.3 : 0))
+            }
+            .contentShape(Rectangle())
+    }
+}
+
+/// A row of choices in a sunk track; the chosen one is a raised piece that slides to its place.
+struct Tabs: View {
+    let names: [String]
+    @Binding var selection: Int
+    @Namespace private var track
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(names.indices, id: \.self) { index in
+                Button {
+                    selection = index
+                } label: {
+                    Text(names[index])
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(selection == index ? .primary : .secondary)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 7)
+                        .background {
+                            if selection == index {
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(Theme.raised)
+                                    .matchedGeometryEffect(id: "chosen", in: track)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selection == index ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(Theme.well, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .animation(.snappy(duration: 0.2), value: selection)
+    }
+}
+
+/// A slider from 0 to 100% in the app's colors. It keeps the value inside `range` and calls
+/// `done` when the drag ends.
+struct LevelSlider: View {
+    let name: String
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+    let done: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(name).font(.body).foregroundStyle(.secondary)
+                Spacer()
+                Text("\(value)%").font(.body.weight(.semibold)).monospacedDigit()
+            }
+            GeometryReader { geometry in
+                let width = geometry.size.width
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.raised).frame(height: 6)
+                    Capsule().fill(Theme.accent).frame(width: width * Double(value) / 100, height: 6)
+                    Circle().fill(.white).frame(width: 16, height: 16)
+                        .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
+                        .offset(x: width * Double(value) / 100 - 8)
+                }
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { drag in
+                            let asked = Int((drag.location.x / width * 100).rounded())
+                            value = min(max(asked, range.lowerBound), range.upperBound)
+                        }
+                        .onEnded { _ in done() })
+            }
+            .frame(height: 20)
+        }
+        .accessibilityElement()
+        .accessibilityLabel(name)
+        .accessibilityValue("\(value) percent")
+        .accessibilityAdjustableAction { direction in
+            value = min(max(value + (direction == .increment ? 1 : -1), range.lowerBound), range.upperBound)
+            done()
+        }
+    }
+}

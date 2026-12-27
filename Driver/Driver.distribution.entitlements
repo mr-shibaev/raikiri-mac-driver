@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Distribution signing (Developer ID). Not used by the build and not tested: Apple must first
+	     approve the DriverKit USB transport entitlement for the vendor ID below, which is ASUS
+	     (0x0b05 = 2821). Then sign the driver with this file instead of Driver.entitlements.
+	     The vendor ID is a number here, not the "*" string of development signing. -->
+	<key>com.apple.developer.driverkit</key>
+	<true/>
+	<key>com.apple.developer.driverkit.transport.usb</key>
+	<array>
+		<dict>
+			<key>idVendor</key>
+			<integer>2821</integer>
+		</dict>
+	</array>
+	<key>com.apple.developer.driverkit.family.hid.device</key>
+	<true/>
+</dict>
+</plist>

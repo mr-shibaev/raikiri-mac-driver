@@ -1,0 +1,300 @@
+# raikiri-mac-driver
+
+A DriverKit driver that makes the ASUS ROG Raikiri II gamepad work on macOS as a regular game
+controller.
+
+The controller speaks the Xbox 360 wire protocol (XInput), which macOS does not support. The
+driver reads it and publishes a HID gamepad that macOS and the GameController framework accept.
+
+> **This driver presents the controller to macOS as an Xbox Wireless Controller** (USB IDs
+> 045E:0B13), because that is an identity the GameController framework accepts from a third-party
+> driver. The product name stays "ROG Raikiri II". This project is not affiliated with, endorsed
+> by or supported by ASUS, Microsoft or Apple.
+
+## Status
+
+Version 1.0.0; changes are listed in [CHANGELOG.md](CHANGELOG.md). There is no ready-made
+download: you build and sign it yourself.
+
+| | |
+|---|---|
+| 2.4 GHz receiver (USB 0B05:1C92) | works |
+| USB cable (USB 0B05:1C91) | works |
+| Bluetooth | does not work, and this driver cannot help (see below) |
+| Rumble | works, left and right motors |
+
+Checked on a real controller, over the receiver and over the cable, in raw HID reports and in
+`GCController`:
+
+- A, B, X, Y, LB, RB, View, Menu, both stick clicks, the d-pad
+- both triggers over the full range, both sticks over the full range and in the right directions
+- both trigger modes of the controller: short travel reports a full pull in one step, long
+  travel is analog (from about 50 to a few hundred steps per pull)
+- rumble through `GCController` haptics: it is felt, and it stops by itself
+
+Checked over the receiver only:
+
+- updating the driver, unplugging the receiver, switching the controller off, Mac sleep and wake:
+  held buttons are released and input comes back afterwards
+- the controller falling asleep by itself and being woken with a button
+- one real game: Lies of P, the native macOS build from Steam, in a short play session
+
+Checked over the cable only:
+
+- rumble in a game (Lies of P): it is felt and its strength varies with the game
+- unplugging the cable with a button held and plugging it back in: the driver stops, starts
+  again and input comes back
+- a short Mac sleep with a button held: the driver stays attached, no button stays held and
+  input goes on afterwards
+
+Checked under CrossOver 26.3 (Windows Steam in a bottle), over the cable:
+
+- the Windows game controllers panel lists the controller as an Xbox Series X controller
+- XInput inside the bottle gets button changes (see Measurements)
+- one Windows game, Blasphemous, in a short play session: the controls work and rumble is felt
+
+Also checked: uninstalling the driver and installing it again.
+
+The app shows the battery's charge and whether the charging cable is in, and asks for them
+again every five seconds while it is in front. Checked: the mark followed the cable as it was
+pulled out and plugged in. Not known: whether asking keeps the controller from falling asleep.
+
+The app's overview reads the controller's own settings over the receiver (battery, trigger
+ranges, vibration strength, what the rear buttons act as, stick curves) and shows them
+read-only. Checked: the values match what ASUS Gear Link shows for the same controller, and
+the overview's drawing of the controller lights up what is pressed. The drawing has three
+views, front, back and top; the back and the top are drawn as if seen through the controller,
+so the left hand's buttons stay on the left. Pointing at a rear button in the overview's
+cards turns the drawing to the side that button is on and marks it; on the vibration tab the
+drawing marks the motor whose strength is being changed.
+
+The app's Settings pane changes those settings and saves them in the controller: trigger
+ranges, the stick's response curve with its dead zone, outer threshold and inverted axes, what
+the rear buttons M1...M6 act as, and the strength of the four motors. Checked for one change
+of each kind: after the change a second program asked the controller for its settings and got
+the new value, and the old value after the change was undone.
+
+Rear buttons set to a face button, a bumper or a stick click were pressed on the controller
+and arrived as that button.
+
+Not checked yet:
+
+- that the other changed settings change how the controller behaves in a game: only what the
+  controller reports as its settings was compared
+- the d-pad directions among the rear buttons' choices: their codes were read off Gear Link's
+  icons
+- the settings over the cable: they are read and changed through the receiver only
+- other Windows compatibility layers
+- a long Mac sleep over the cable
+
+Known limits:
+
+- A rear button set to LT or RT does nothing. This is the controller's firmware, not the
+  driver: the reports the controller sends do not change while such a button is pressed, and
+  the same paddle set to X or Y works. Switching the trigger travel to short changes nothing,
+  and the same happens when the button is set in ASUS Gear Link. The app still offers LT and
+  RT because Gear Link does.
+- Rumble drives the two main motors only. The Xbox 360 protocol has no command for motors in
+  the triggers, so that part of a rumble effect is dropped.
+- If the driver is removed in the middle of a rumble, the motors run until the controller is
+  switched off or reconnected.
+- macOS counts a button press as user activity, like a key press. A press lit the screen of a
+  Mac that had woken in the background; whether it wakes a Mac from full sleep was not checked.
+- macOS takes the ROG (Guide) button for itself: pressing it opens the system game overlay. An
+  app can ask macOS to hand the button over, and macOS then asks you; Steam does this, and the
+  button then opens Big Picture.
+- The back paddles have no bits of their own in XInput. They arrive as the buttons they are
+  mapped to in the controller's own settings.
+
+Bluetooth: the controller shows up in Bluetooth settings as "RAIKIRI II XBOX" (a Bluetooth LE
+gamepad, IDs 0B05:1C93) and connects, but the connection never finishes: the spinner in
+settings keeps turning and no game controller appears. The Bluetooth log shows why. Encryption
+fails right after the connection, pairing never starts, and macOS then refuses to create an
+input device for a link that is not encrypted. That was the same on three attempts, also after
+resetting the pairing on the controller. With no input device there is nothing for a driver to
+attach to, so this is out of the driver's reach; the cause was not investigated further.
+
+Tested on macOS 27.3 on Apple silicon with Xcode 27.3.
+
+## Measurements
+
+Taken with `raikiri-probe` on the machine above, over the 2.4 GHz receiver. They are
+measurements on one setup, not guarantees. A short run over the cable gave figures of the same
+order (raw HID median 0.09 ms, `GCController` median 1.0 ms over 56 button changes).
+
+- **Report rate.** The receiver is a full-speed USB device polled every millisecond. While a
+  stick moves, 98.6 to 98.8% of reports arrive 1 ms apart, so about 1000 per second.
+- **Delay inside the Mac**, from the end of the USB transfer to the moment an app gets the input:
+
+  | Path | Median | Tail |
+  |---|---|---|
+  | Raw HID report (tens of thousands of reports) | 0.09 ms | 99% within 1.2 ms; rare outliers of 3 to 8 ms, one of 37 ms |
+  | `GCController` handler (82 button changes) | 0.76 ms | 95% within 1.84 ms, worst 2.64 ms |
+
+- **Delay inside CrossOver.** A Windows program polling XInput in a CrossOver 26.3 bottle saw a
+  button change 1.6 ms (median) after the end of the USB transfer, 2.4 ms at worst, over 20
+  button changes on the cable. Windows Steam in that bottle still reacted to the controller
+  with a visible lag, so that lag builds up after the input has arrived, not on the way in.
+- **Not measured:** the controller itself and the radio link, from the button to the receiver.
+  That needs external equipment. Neither is the time a game takes to show a frame.
+
+## Requirements
+
+- Xcode
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`
+- A paid Apple Developer Program membership. macOS does not load an unsigned driver.
+
+System Integrity Protection stays on. Nothing here needs SIP or AMFI switched off.
+
+## Build and install
+
+1. Create `local.mk` next to the Makefile (it is git-ignored), or set the same two variables in
+   the environment:
+
+   ```make
+   DEVELOPMENT_TEAM = ABCDE12345
+   BUNDLE_ID_PREFIX = com.example.raikiri
+   ```
+
+   `DEVELOPMENT_TEAM` is your 10-character Apple Developer team ID. `BUNDLE_ID_PREFIX` is a
+   reverse-DNS prefix you own: the app gets it as its bundle ID, the driver gets
+   `<prefix>.driver`.
+
+2. Build and sign:
+
+   ```sh
+   make sign
+   ```
+
+   **This changes your Apple Developer account.** Xcode registers both bundle IDs and this Mac,
+   adds the DriverKit capabilities and creates development provisioning profiles.
+
+3. Copy the app to `/Applications`. macOS activates system extensions only from there.
+
+   ```sh
+   make install
+   ```
+
+4. Open `/Applications/RaikiriDriver.app`. On its start the app installs the driver when macOS
+   has none or has another version than the one inside the app. From a terminal, without the
+   window:
+
+   ```sh
+   /Applications/RaikiriDriver.app/Contents/MacOS/RaikiriDriver activate
+   ```
+
+5. The first time, allow the driver in System Settings > General > Login Items & Extensions >
+   Driver Extensions.
+
+6. Plug in the receiver and switch the controller to 2.4 GHz mode, or connect the controller
+   with a cable and switch it to wired mode.
+
+To update, repeat steps 2 to 4. The app replaces the running driver and reconnects the
+controller or its receiver by itself. Checked: opening a newer build replaced the driver
+without a click. Not checked: the very first start on a Mac that has never had the driver.
+
+A development build runs only on Macs registered in your developer account. Giving a build to
+other people needs a distribution entitlement for ASUS's USB vendor ID, which Apple grants on
+request. This project does not have one. `Driver/Driver.distribution.entitlements` is the
+entitlements file for that case; it is not used by the build and has not been tested.
+
+## Uninstall
+
+Press **Uninstall driver** on the app's Driver pane (the app then does not install the driver
+again until **Install driver** is pressed there), or run:
+
+```sh
+/Applications/RaikiriDriver.app/Contents/MacOS/RaikiriDriver deactivate
+```
+
+macOS may ask for your password and may say that the removal takes effect after a restart. The
+driver stops working at once either way. Then delete `/Applications/RaikiriDriver.app`.
+
+## Adding another controller
+
+The driver's device table is `IOKitPersonalities` in `Driver/Info.plist`: one entry per USB
+device, with its USB IDs and the manufacturer and product names macOS will show. A controller
+can be added there without touching the code if it speaks the Xbox 360 protocol (XInput) on an
+interface of class FF/5D/01 with interrupt endpoints 0x81 in and 0x02 out. The Raikiri II over
+the receiver and over the cable are the only entries, and the only devices tested.
+
+Two limits:
+
+- The table is part of the signed driver, so adding a device means building and signing again.
+- Signing must allow the device's USB vendor. A development signature allows any vendor; a
+  distribution signature allows only the vendors Apple approved for you.
+
+Controllers that speak the newer Xbox One protocol (GIP) need a different translation, which
+this driver does not have.
+
+## Checking that it works
+
+```sh
+systemextensionsctl list
+```
+
+should show `<prefix>.driver` as `[activated enabled]`.
+
+Driver log:
+
+```sh
+log show --last 5m --predicate 'eventMessage CONTAINS "Raikiri: "'
+```
+
+`raikiri-probe` prints every button and stick change twice, as it arrives in the raw HID report
+and as GameController reports it:
+
+```sh
+make probe
+build/raikiri-probe
+```
+
+Stop it with Ctrl-C; it then prints the range each axis covered, the delay from USB to the app
+and the time between reports. With `--rumble` every press of A plays one second of rumble.
+With `--times` every button line carries its wall-clock time, to compare with another program.
+
+## How it works
+
+- `Driver/` - the driver extension, C++20 on USBDriverKit and HIDDriverKit. It matches the
+  XInput interface of a device in its table, reads 20-byte reports from the interrupt-in
+  endpoint and hands the translated 17-byte reports to the HID stack. Rumble goes the other way:
+  the 9-byte Xbox rumble report an app sends becomes an 8-byte XInput command on the
+  interrupt-out endpoint, and a timer switches the motors off when the report's time is up.
+- `Driver/RaikiriReport.h` - the translations themselves, `constexpr` functions with no OS
+  dependencies. All report layouts are documented there.
+- `Tests/` - tests for the translations. They are `static_assert`s, so a wrong mapping does not
+  compile. `settings_test.swift` checks the settings parsing against answers captured from a
+  real controller.
+- `App/` - the app, Swift 6 and SwiftUI. It activates and deactivates the driver extension
+  embedded in it, shows an overview of the controller and changes its settings. They go over
+  a vendor HID interface of the receiver that the driver does not touch; ASUS does not document
+  it, the format is in `App/ControllerSettings.swift`.
+- `Tools/probe/` - `raikiri-probe`.
+- `Tools/icon/` - draws the app's icon from the app's own picture of the controller;
+  `make icon` writes it into `App/Assets.xcassets`.
+- `project.yml` - the XcodeGen spec. The Xcode project is generated from it and is not committed.
+
+## Development
+
+| Command | What it does |
+|---|---|
+| `make test` | translation tests; needs no device and no signing |
+| `make build` | unsigned build, a compile check only |
+| `make lint` | clang-format, swift-format, clang-tidy, SwiftLint |
+| `make format` | reformat C, C++ and Swift sources |
+| `make compdb` | write `compile_commands.json` for clangd, CLion and clang-tidy |
+| `make clean` | remove `build/` and the generated Xcode project |
+
+`make lint` also needs `brew install llvm swiftlint`; clang-format and swift-format ship with
+Xcode. Every build treats warnings as errors and runs the Clang static analyzer.
+
+## License
+
+Copyright (C) 2026 Evgenii Shibaev
+
+This program is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, version 3.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See
+[LICENSE](LICENSE) for the full text.

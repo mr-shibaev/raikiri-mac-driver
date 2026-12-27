@@ -1,0 +1,49 @@
+# Changelog
+
+Versions follow [Semantic Versioning](https://semver.org). The version is `MARKETING_VERSION`
+in `project.yml`, and a release is the commit tagged `v<version>`.
+
+## 1.0.0 - 2026-12-27
+
+First release. What was checked on a real controller, and how, is in the README.
+
+### Works
+
+- ASUS ROG Raikiri II over its 2.4 GHz receiver (USB 0B05:1C92) and over a USB cable
+  (USB 0B05:1C91): all buttons, the d-pad, both sticks and both triggers, in raw HID and in the
+  GameController framework.
+- Rumble on the left and right motors, with the strength and duration the game asks for.
+- Native macOS games and Windows games under CrossOver.
+- Held buttons are released when the controller disconnects, the receiver or cable is unplugged
+  or the Mac sleeps.
+- An app that installs the driver on its first start, updates it when the app is updated,
+  removes it on request, and reconnects the controller after an update.
+- An overview in the app of the controller's own settings, read over the 2.4 GHz receiver:
+  battery, trigger ranges, vibration strength, rear buttons and stick curves, with a live
+  drawing of the controller from the front, the back and the top that marks the rear button
+  pointed at and the motor being changed.
+- The battery's charge in the app, with a mark while the charging cable is in.
+- A Settings pane in the app that changes them and saves them in the controller: trigger
+  ranges, stick curve with dead zone, outer threshold and inverted axes, rear buttons, motor
+  strength.
+- Other controllers that speak the same protocol can be added as entries in `Driver/Info.plist`.
+
+### Measured
+
+On one Mac (macOS 27.3, Apple silicon); details are in the README.
+
+- About 1000 input reports per second while a stick moves.
+- From the end of the USB transfer to a raw HID report in an app: 0.09 ms median.
+- From the end of the USB transfer to a `GCController` handler: 0.76 ms median, 2.64 ms worst.
+- From the end of the USB transfer to XInput in a Windows program under CrossOver: 1.6 ms
+  median, 2.4 ms worst.
+- A long-travel trigger pull arrives as about 50 to a few hundred steps, a short-travel pull as
+  one step.
+
+### Does not work
+
+- Bluetooth: macOS never finishes pairing with the controller, so there is nothing for a driver
+  to attach to.
+- Rumble motors in the triggers: the protocol has no command for them.
+- A ready-made download: the build runs only on Macs registered in your own Apple developer
+  account.

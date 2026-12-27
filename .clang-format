@@ -1,0 +1,7 @@
+# Used by `make format` and `make lint` (clang-format ships with Xcode).
+BasedOnStyle: LLVM
+IndentWidth: 4
+AccessModifierOffset: -4
+ColumnLimit: 120
+BreakBeforeBraces: WebKit
+AllowShortFunctionsOnASingleLine: Empty

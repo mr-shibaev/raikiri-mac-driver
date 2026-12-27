@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>OSBundleUsageDescription</key>
+	<string>Makes the ASUS ROG Raikiri II controller work as a game controller.</string>
+	<key>IOKitPersonalities</key>
+	<dict>
+		<!-- The device table: one entry per USB device the driver attaches to. A device must speak
+		     the Xbox 360 "XInput" protocol on interface class ff/5d/01, with interrupt endpoints
+		     0x81 in and 0x02 out. To add one, copy an entry and change its key, idVendor,
+		     idProduct, Manufacturer and Product. The driver gives the HID device the entry's
+		     Manufacturer and Product; the installer app reconnects every listed device after it
+		     replaces the driver. Signing must also allow the vendor: see the entitlements files. -->
+
+		<!-- The 2.4 GHz dongle (0b05:1c92) while the controller is on. Matching by interface class
+		     matters: when the controller is off the dongle can re-enumerate with the same IDs but
+		     with a plain HID interface 0, which must be left alone. -->
+		<key>RaikiriDongle</key>
+		<dict>
+			<key>Manufacturer</key>
+			<string>ASUS</string>
+			<key>Product</key>
+			<string>ROG Raikiri II</string>
+			<key>CFBundleIdentifier</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			<key>CFBundleIdentifierKernel</key>
+			<string>com.apple.kpi.iokit</string>
+			<key>IOClass</key>
+			<string>AppleUserHIDDevice</string>
+			<key>IOProviderClass</key>
+			<string>IOUSBHostInterface</string>
+			<key>IOUserClass</key>
+			<string>RaikiriGamepad</string>
+			<key>IOUserServerName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			<key>idVendor</key>
+			<integer>2821</integer>
+			<key>idProduct</key>
+			<integer>7314</integer>
+			<key>bInterfaceClass</key>
+			<integer>255</integer>
+			<key>bInterfaceSubClass</key>
+			<integer>93</integer>
+			<key>bInterfaceProtocol</key>
+			<integer>1</integer>
+		</dict>
+
+		<!-- The controller on a USB cable (0b05:1c91). -->
+		<key>RaikiriCable</key>
+		<dict>
+			<key>Manufacturer</key>
+			<string>ASUS</string>
+			<key>Product</key>
+			<string>ROG Raikiri II</string>
+			<key>CFBundleIdentifier</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			<key>CFBundleIdentifierKernel</key>
+			<string>com.apple.kpi.iokit</string>
+			<key>IOClass</key>
+			<string>AppleUserHIDDevice</string>
+			<key>IOProviderClass</key>
+			<string>IOUSBHostInterface</string>
+			<key>IOUserClass</key>
+			<string>RaikiriGamepad</string>
+			<key>IOUserServerName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			<key>idVendor</key>
+			<integer>2821</integer>
+			<key>idProduct</key>
+			<integer>7313</integer>
+			<key>bInterfaceClass</key>
+			<integer>255</integer>
+			<key>bInterfaceSubClass</key>
+			<integer>93</integer>
+			<key>bInterfaceProtocol</key>
+			<integer>1</integer>
+		</dict>
+	</dict>
+</dict>
+</plist>

@@ -1,0 +1,30 @@
+# Used by `make lint`. clang-tidy comes from Homebrew LLVM (`brew install llvm`) and reads the
+# compiler flags from compile_commands.json (`make compdb`).
+#
+# clang-analyzer-* is left out: the Xcode build already runs the static analyzer.
+#
+# Switched off, and why:
+#   bugprone-signed-bitwise                          every uint8_t operand is promoted to int
+#   bugprone-easily-swappable-parameters             DriverKit dictates the callback signatures
+#   bugprone-multi-level-implicit-pointer-conversion the IOKit plug-in call style, (*p)->Call(p)
+#   performance-no-int-to-ptr                        DriverKit hands out buffer addresses as integers
+#   readability-trailing-comma                       layout belongs to clang-format
+#   readability-magic-numbers                        report offsets and masks are explained in comments
+Checks: >
+  -*,
+  bugprone-*,
+  misc-*,
+  modernize-*,
+  performance-*,
+  readability-*,
+  -bugprone-signed-bitwise,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-multi-level-implicit-pointer-conversion,
+  -performance-no-int-to-ptr,
+  -misc-include-cleaner,
+  -modernize-use-trailing-return-type,
+  -readability-identifier-length,
+  -readability-magic-numbers,
+  -readability-trailing-comma
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*/(Driver|Tests|App)/[^/]*$'

@@ -1,0 +1,78 @@
+# XcodeGen spec. The Makefile generates Raikiri.xcodeproj from it; edit this file, not the project.
+name: Raikiri
+# Shown in Xcode's navigator only; no target builds them.
+fileGroups:
+  - README.md
+  - CHANGELOG.md
+  - LICENSE
+  - Makefile
+  - project.yml
+  - Tests
+  - Tools
+  - .gitignore
+  - .clang-format
+  - .clang-tidy
+  - .swift-format
+  - .swiftlint.yml
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    # Taken from the environment when the Makefile generates the project. Passing it on the
+    # xcodebuild command line instead breaks the embed step: it then looks for ".driver.dext".
+    BUNDLE_ID_PREFIX: ${BUNDLE_ID_PREFIX}
+    # Overridden by the Makefile: DEVELOPMENT_TEAM, CURRENT_PROJECT_VERSION.
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_HARDENED_RUNTIME: YES
+    # Every build is also a lint run: warnings fail it and the Clang static analyzer runs.
+    GCC_TREAT_WARNINGS_AS_ERRORS: YES
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    WARNING_CFLAGS: -Wall -Wextra
+    RUN_CLANG_STATIC_ANALYZER: YES
+targets:
+  RaikiriDriver:
+    type: driver-extension
+    platform: macOS
+    sources:
+      - path: Driver
+    settings:
+      base:
+        # macOS finds a system extension by file name: it must be <bundle id>.dext.
+        PRODUCT_NAME: $(PRODUCT_BUNDLE_IDENTIFIER)
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).driver
+        INFOPLIST_FILE: Driver/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Driver/Driver.entitlements
+        SDKROOT: driverkit
+        CLANG_CXX_LANGUAGE_STANDARD: c++20
+        OTHER_LDFLAGS: -framework USBDriverKit -framework HIDDriverKit
+        # The analyzer's two retain-count checks lose track of objects held in ivars' OSSharedPtr
+        # members once another DriverKit call follows, and report each as leaked. OSSharedPtr
+        # does the counting, so both are off for the driver; the rest of the analyzer stays on.
+        CLANG_ANALYZER_OBJC_RETAIN_COUNT: NO
+        CLANG_ANALYZER_OTHER_FLAGS: -analyzer-disable-checker osx.OSObjectRetainCount
+  RaikiriDriverApp:
+    type: application
+    platform: macOS
+    # A scheme lets xcodebuild take a destination, which it needs to register this Mac for signing.
+    scheme: {}
+    sources:
+      - path: App
+    dependencies:
+      - target: RaikiriDriver
+        embed: true
+        codeSign: true
+        copy:
+          destination: productsDirectory
+          subpath: $(SYSTEM_EXTENSIONS_FOLDER_PATH)
+    settings:
+      base:
+        PRODUCT_NAME: RaikiriDriver
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX)
+        CODE_SIGN_ENTITLEMENTS: App/App.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Raikiri Driver
+        # Drawn by `make icon` into App/Assets.xcassets.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        SWIFT_VERSION: "6.0"
+        SWIFT_OBJC_BRIDGING_HEADER: App/USBReenumerate.h

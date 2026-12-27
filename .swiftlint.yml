@@ -1,0 +1,15 @@
+# Used by `make lint` (`brew install swiftlint`). Layout is swift-format's job; this adds the
+# checks swift-format does not have.
+included:
+  - App
+  - Tools
+  - Tests
+disabled_rules:
+  # swift-format lays these out the other way.
+  - opening_brace
+  - trailing_comma
+line_length: 120
+identifier_name:
+  min_length: 2 # lx, ly, lt: the usual names of gamepad axes
+function_parameter_count: 6 # six analog axes
+large_tuple: 3

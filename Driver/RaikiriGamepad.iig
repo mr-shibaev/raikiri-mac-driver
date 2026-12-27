@@ -1,0 +1,58 @@
+// RaikiriGamepad: attaches to the XInput interface (ff/5d/01) of a controller listed in
+// Info.plist, reads its interrupt-in reports and publishes them as a HID gamepad. Rumble goes
+// the other way, from HID output reports to the controller's interrupt-out endpoint.
+//
+// The HID device presents itself as an Xbox Wireless Controller over Bluetooth LE (045E:0B13).
+// That is one of the few identities the GameController framework accepts from a third-party
+// driver extension, so games see a standard Xbox controller. See RaikiriReport.h for the formats.
+
+#ifndef RaikiriGamepad_h
+#define RaikiriGamepad_h
+
+#include <Availability.h>
+#include <DriverKit/IOService.iig>
+#include <DriverKit/IOTimerDispatchSource.iig>
+#include <DriverKit/OSAction.iig>
+#include <HIDDriverKit/IOUserHIDDevice.iig>
+#include <USBDriverKit/IOUSBHostPipe.iig>
+
+class RaikiriGamepad : public IOUserHIDDevice {
+public:
+    virtual bool init() override;
+    virtual void free() override;
+
+    virtual kern_return_t Start(IOService *provider) override;
+    virtual kern_return_t Stop(IOService *provider) override;
+
+    virtual bool handleStart(IOService *provider) override LOCALONLY;
+    virtual OSDictionary *newDeviceDescription() override LOCALONLY;
+    virtual OSData *newReportDescriptor() override LOCALONLY;
+
+    // An app or GameController sends an output report: rumble.
+    virtual kern_return_t setReport(IOMemoryDescriptor *report, IOHIDReportType reportType, IOOptionBits options,
+                                    uint32_t completionTimeout, OSAction *action) override LOCALONLY;
+
+    // Translates one XInput report and publishes it as a HID input report.
+    virtual void publish(const uint8_t *xinput, uint32_t length, uint64_t timestamp) LOCALONLY;
+
+    // Publishes a report with every control released and both sticks centred, so nothing stays
+    // "held" when input stops arriving.
+    virtual void releaseAll() LOCALONLY;
+
+    // Sends an 8-byte XInput rumble command to the controller. If the previous command is still
+    // on its way, this one waits for it; a newer one replaces a waiting one.
+    virtual void sendRumble(const uint8_t *command) LOCALONLY;
+
+    // Completion of an interrupt-in read.
+    virtual void ReadComplete(OSAction *action TARGET, IOReturn status, uint32_t actualByteCount,
+                              uint64_t completionTimestamp) TYPE(IOUSBHostPipe::CompleteAsyncIO);
+
+    // Completion of an interrupt-out write.
+    virtual void WriteComplete(OSAction *action TARGET, IOReturn status, uint32_t actualByteCount,
+                               uint64_t completionTimestamp) TYPE(IOUSBHostPipe::CompleteAsyncIO);
+
+    // The time the last rumble report asked for is over: the motors are switched off.
+    virtual void RumbleTimeout(OSAction *action TARGET, uint64_t time) TYPE(IOTimerDispatchSource::TimerOccurred);
+};
+
+#endif /* RaikiriGamepad_h */
