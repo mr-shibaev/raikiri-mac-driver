@@ -240,8 +240,11 @@ struct ControllerView: View {
                     }
                     ControllerPicture(
                         marked: pointed, motors: pointedVibration != nil, motor: pointedMotor,
-                        markedStick: pointedStick,
-                        markedTrigger: pointedTrigger, rearButtons: link.settings.rearButtons
+                        markedStick: pointedStick, markedTrigger: pointedTrigger,
+                        // The lights are faint here: at full strength they compete with the part
+                        // the pointer marks.
+                        lights: [[Color]](repeating: [Theme.accent.opacity(0.3)], count: 3),
+                        rearButtons: link.settings.rearButtons
                     )
                     .frame(maxWidth: 520)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

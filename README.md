@@ -320,6 +320,12 @@ With `--times` every button line carries its wall-clock time, to compare with an
 `make lint` also needs `brew install llvm swiftlint`; clang-format and swift-format ship with
 Xcode. Every build treats warnings as errors and runs the Clang static analyzer.
 
+## Support
+
+The driver is free. If it is useful to you, you can
+[buy me a coffee](https://buymeacoffee.com/shibaev). The app's sidebar has the same link and
+its QR code.
+
 ## License
 
 Copyright (C) 2026 Evgenii Shibaev

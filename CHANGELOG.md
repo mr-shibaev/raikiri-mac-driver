@@ -31,6 +31,7 @@ First release. What was checked on a real controller, and how, is in the README.
 - A Lighting pane in the app for the controller's three lights, all at once or one by one:
   effect, color, brightness, speed, direction. Its drawing of the controller shows the lights
   as they are set.
+- A link to the author's Buy Me a Coffee page with its QR code in the app's sidebar.
 - Other controllers that speak the same protocol can be added as entries in `Driver/Info.plist`.
 
 ### Measured
