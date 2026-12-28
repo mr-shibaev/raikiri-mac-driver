@@ -24,7 +24,7 @@ The app that installs the driver also changes the controller's own settings:
 Version 1.0.0; changes are listed in [CHANGELOG.md](CHANGELOG.md). There is no ready-made
 download: you build and sign it yourself.
 
-| | |
+| What | State |
 |---|---|
 | 2.4 GHz receiver (USB 0B05:1C92) | works |
 | USB cable (USB 0B05:1C91) | works |
@@ -424,8 +424,14 @@ Xcode. Every build treats warnings as errors and runs the Clang static analyzer.
 ## Support
 
 The driver is free. If it is useful to you, you can
-[buy me a coffee](https://buymeacoffee.com/shibaev). The app's sidebar has the same link and
-its QR code; the Mac App Store variant has tips as in-app purchases instead.
+[buy me a coffee](https://buymeacoffee.com/shibaev):
+
+<a href="https://buymeacoffee.com/shibaev"><img src="App/Assets.xcassets/BuyMeACoffee.imageset/buymeacoffee.png" alt="QR code of buymeacoffee.com/shibaev" width="160"></a>
+
+<a href="https://buymeacoffee.com/shibaev"><img src="App/Assets.xcassets/BuyMeACoffeeButton.imageset/default-white.png" alt="Buy me a coffee" width="160"></a>
+
+The app's sidebar has the same link and QR code; the Mac App Store variant has tips as in-app
+purchases instead.
 
 ## License
 

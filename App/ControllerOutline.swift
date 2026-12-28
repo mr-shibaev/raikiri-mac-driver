@@ -74,6 +74,34 @@ enum ControllerOutline {
         418.3,72.7,127.3 420.8,77,120.1 423.2,82.5,108.5 423.8,84.3,104.9 424.4,86.7,101.9
         """)
 
+    /// The marks printed on the four small buttons of the front: the middle of the button, its
+    /// lean, and the mark drawn around that middle before it leans. View has two squares, Menu
+    /// three lines, M6 three bars. On M5 the maker prints the logo of its software: a plain
+    /// hexagon stands in for it.
+    static let frontMarks: [(middle: CGPoint, lean: Double, shape: Path)] = {
+        let pen = StrokeStyle(lineWidth: 1.3, lineCap: .round, lineJoin: .round)
+        var squares = Path()
+        squares.addLines([(-1, 1), (-5, 1), (-5, -5), (1, -5), (1, -1)].map { CGPoint(x: $0.0, y: $0.1) })
+        squares.addRect(CGRect(x: -1, y: -1, width: 6, height: 6))
+        var lines = Path()
+        var bars = Path()
+        for (step, top) in zip([-3.5, 0, 3.5], [-2.0, -2, -4]) {
+            lines.move(to: CGPoint(x: -4.5, y: step))
+            lines.addLine(to: CGPoint(x: 4.5, y: step))
+            bars.move(to: CGPoint(x: step, y: top))
+            bars.addLine(to: CGPoint(x: step, y: 3))
+        }
+        var hexagon = Path()
+        hexagon.addLines((0..<6).map { CGPoint(x: 5 * cos(Double($0) * .pi / 3), y: 5 * sin(Double($0) * .pi / 3)) })
+        hexagon.closeSubpath()
+        return [
+            (CGPoint(x: 183.9, y: 104.8), 0.78, squares.strokedPath(pen)),
+            (CGPoint(x: 256.1, y: 104.8), -0.78, lines.strokedPath(pen)),
+            (CGPoint(x: 169.3, y: 77.5), 0.78, hexagon),
+            (CGPoint(x: 270.7, y: 77.5), -0.78, bars.strokedPath(StrokeStyle(lineWidth: 2.2, lineCap: .round))),
+        ]
+    }()
+
     /// The corners of the left and the right trigger in the top view.
     static let topTriggers: [[(Double, Double)]] = [
         [

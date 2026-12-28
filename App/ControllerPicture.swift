@@ -341,7 +341,7 @@ struct ControllerPicture: View {
                             .foregroundStyle(.white.opacity(pressed ? 1 : 0.65)),
                         at: letter.at)
                 }
-                drawMotors(in: context)
+                drawOnTop(in: context)
             }
             .aspectRatio(440.0 / 320, contentMode: .fit)
             .accessibilityLabel(pad == nil ? "Controller picture, no controller" : "Controller picture, live input")
@@ -359,9 +359,14 @@ struct ControllerPicture: View {
 
 // Apart from the drawing above only to keep that one within a length that still reads.
 extension ControllerPicture {
-    /// Two motors in the grips and two at the triggers, in the controller's order. Each is a dot
-    /// with two rings going out from it; the marked one is bright.
-    private func drawMotors(in context: GraphicsContext) {
+    /// What lies on top of the front's parts: the marks printed on the small buttons, and the
+    /// motors, two in the grips and two at the triggers, in the controller's order. A motor is a
+    /// dot with two rings going out from it; the marked one is bright.
+    private func drawOnTop(in context: GraphicsContext) {
+        for mark in ControllerOutline.frontMarks {
+            let place = CGAffineTransform(translationX: mark.middle.x, y: mark.middle.y).rotated(by: mark.lean)
+            context.fill(mark.shape.applying(place), with: .color(.white.opacity(0.35)))
+        }
         for (index, place) in [at(48, 278), at(392, 278), at(62, 68), at(378, 68)].enumerated() where motors {
             let bright = motor == index ? 1 : 0.45
             var rings = context
