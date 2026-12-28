@@ -3,7 +3,7 @@
 Versions follow [Semantic Versioning](https://semver.org). The version is `MARKETING_VERSION`
 in `project.yml`, and a release is the commit tagged `v<version>`.
 
-## 1.0.0 - 2026-12-27
+## 1.0.0 - 2026-12-28
 
 First release. What was checked on a real controller, and how, is in the README.
 
@@ -44,8 +44,8 @@ First release. What was checked on a real controller, and how, is in the README.
   Settings, shown while the driver's switch there is off.
 - A line in place of the settings while the receiver is not plugged in or the controller does
   not answer.
-- Links to the author's Buy Me a Coffee page, with its QR code, in the app's sidebar and to
-  the GitHub repository on the Driver pane.
+- Links to the author's Buy Me a Coffee page, with its QR code, which can be closed, in the
+  app's sidebar and to the GitHub repository on the Driver pane.
 - Other controllers that speak the same protocol can be added as entries in `Driver/Info.plist`.
 
 ### Measured
