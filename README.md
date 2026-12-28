@@ -63,16 +63,46 @@ The app's overview reads the controller's own settings over the receiver (batter
 ranges, vibration strength, what the rear buttons act as, stick curves) and shows them
 read-only. Checked: the values match what ASUS Gear Link shows for the same controller, and
 the overview's drawing of the controller lights up what is pressed. The drawing has three
-views, front, back and top; the back and the top are drawn as if seen through the controller,
-so the left hand's buttons stay on the left. Pointing at a rear button in the overview's
+views, front, back and top; the back is drawn as if seen through the controller, so the left
+hand's buttons stay on the left, and the top is drawn the way the player sees it when tipping
+the far edge up: triggers at the top, the face below. Pointing at a rear button in the overview's
 cards turns the drawing to the side that button is on and marks it; on the vibration tab the
-drawing marks the motor whose strength is being changed.
+drawing marks the motor whose strength is being changed. Pointing at a trigger's, a stick's or
+a motor's card marks that part the same way, a trigger from the top; this was built and not
+yet looked at on screen.
 
 The app's Settings pane changes those settings and saves them in the controller: trigger
 ranges, the stick's response curve with its dead zone, outer threshold and inverted axes, what
 the rear buttons M1...M6 act as, and the strength of the four motors. Checked for one change
 of each kind: after the change a second program asked the controller for its settings and got
 the new value, and the old value after the change was undone.
+
+The controller keeps five profiles, each a full set of these settings, and uses one of them.
+The sidebar's Profile list switches between them. Checked: after choosing Profile 2, and after
+choosing Profile 1 again, a second program asked the controller which profile it uses and got
+the one chosen. Not checked: whether the controller comes back on the chosen profile after it
+is switched off.
+
+Every card in Settings has its own Reset, and "Reset all settings" above them covers all of
+it after a yes. The controller has no reset command: a reset writes the values ASUS Gear
+Link's Reset buttons were seen to write (triggers 10 to 90%, the curves with a 5% dead zone,
+the four back paddles off and the two front buttons as stick clicks, every motor at 80%).
+Checked: a motor moved to 60% read 80% again after its card's Reset. Not checked: the other
+resets, the reset of everything, and the right stick's curves, which are taken to be the left
+stick's.
+
+The app's Lighting pane sets the controller's three lights, a strip along each grip and the
+logo on the face, all at once or one by one: effect, color, brightness, and for the effects
+that have them speed, direction and random colors. The choices are those of ASUS Gear Link;
+one light alone gets four of the seven effects, as there. The pane's drawing shows the lights
+as they are set, without playing the effects; on the other panes the drawing's lights keep the
+app's own color. Checked on a profile nobody uses: after a change of brightness, of the
+rainbow's speed and direction, of the comet's random colors, and of one strip's effect and
+color, a second program asked the controller for its lights and got what was chosen, and that
+profile's lights were then put back and read the same as before. Not checked: what the lights
+themselves show (nobody looked at the controller), the color picked in the system's color
+panel, the battery mode, and a reset, which the pane does not have: Gear Link's own writes one
+look whatever the profile, and the profiles ship with different ones.
 
 Rear buttons set to a face button, a bumper or a stick click were pressed on the controller
 and arrived as that button.

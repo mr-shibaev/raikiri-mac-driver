@@ -60,12 +60,14 @@ struct Card<Content: View>: View {
 /// A flat button in the app's colors; `lit` marks the chosen one of several, or the main action.
 struct PanelButton: ButtonStyle {
     var lit = false
+    /// True for a button that sits beside a card's title and must not outweigh it.
+    var small = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.body.weight(.medium))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
+            .font((small ? Font.subheadline : .body).weight(.medium))
+            .padding(.horizontal, small ? 10 : 14)
+            .padding(.vertical, small ? 4 : 8)
             .background(
                 lit ? Theme.accent.opacity(configuration.isPressed ? 0.45 : 0.3) : Theme.raised,
                 in: RoundedRectangle(cornerRadius: 8, style: .continuous)

@@ -25,7 +25,12 @@ First release. What was checked on a real controller, and how, is in the README.
 - The battery's charge in the app, with a mark while the charging cable is in.
 - A Settings pane in the app that changes them and saves them in the controller: trigger
   ranges, stick curve with dead zone, outer threshold and inverted axes, rear buttons, motor
-  strength.
+  strength. Dials that fill up as a trigger is pressed or a stick is moved, a reset on every
+  card and a reset of everything.
+- A list of the controller's five profiles in the app's sidebar, to switch between them.
+- A Lighting pane in the app for the controller's three lights, all at once or one by one:
+  effect, color, brightness, speed, direction. Its drawing of the controller shows the lights
+  as they are set.
 - Other controllers that speak the same protocol can be added as entries in `Driver/Info.plist`.
 
 ### Measured

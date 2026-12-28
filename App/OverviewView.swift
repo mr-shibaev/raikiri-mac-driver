@@ -3,6 +3,7 @@
 // is found in the same place: the left side's settings on the left, the right side's on the
 // right, the rear buttons above and below the controller. The page fills the window's height.
 
+import GameController
 import SwiftUI
 
 /// A setting's name with its value in large type under it.
@@ -25,12 +26,33 @@ private struct Value: View {
 }
 
 /// Half a dial from 0% on the left to 100% on the right, in ten parts of 10% each; the part of
-/// a trigger's travel in use is lit.
-struct TriggerDial: View {
+/// a trigger's or a stick's travel in use is lit, and where it starts and ends is written under
+/// the dial. The dial also fills up as far as the trigger is pressed or the stick is moved.
+struct RangeDial: View {
     let range: ClosedRange<Int>
+    /// How far the trigger or the stick is from its rest, 0...1.
+    let live: (GCExtendedGamepad) -> Float
 
     var body: some View {
-        Canvas { context, size in
+        VStack(spacing: 2) {
+            dial
+            // The set start and end, under the two ends of the arc.
+            HStack {
+                Text("\(range.lowerBound)%")
+                Spacer()
+                Text("\(range.upperBound)%")
+            }
+            .font(.caption).foregroundStyle(.secondary)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var dial: some View {
+        // What the controller reports, 0...100: nothing up to the range's start, everything from
+        // its end on.
+        _ = LiveInput.shared.changes
+        let pressed = Double(GCController.controllers().first?.extendedGamepad.map(live) ?? 0) * 100
+        return Canvas { context, size in
             let thick = size.width / 11
             func arc(_ from: Double, _ end: Double) -> Path {
                 Path { path in
@@ -46,11 +68,15 @@ struct TriggerDial: View {
                 let from = max(part + 0.7, Double(range.lowerBound))
                 let end = min(part + 9.3, Double(range.upperBound))
                 if from < end {
-                    context.stroke(arc(from, end), with: .color(Theme.accent), lineWidth: thick)
+                    // The range is faint, so that what fills the dial stands out.
+                    context.stroke(arc(from, end), with: .color(Theme.accent.opacity(0.35)), lineWidth: thick)
+                }
+                if part + 0.7 < pressed {
+                    context.stroke(
+                        arc(part + 0.7, min(part + 9.3, pressed)), with: .color(Theme.accent), lineWidth: thick)
                 }
             }
         }
-        .accessibilityHidden(true)
     }
 }
 
@@ -120,8 +146,23 @@ struct CurveChart: View {
 
 struct OverviewView: View {
     let link: ControllerLink
-    /// The rear button the pointer is over in the cards, M1...M6.
+    /// What the pointer is over in the cards: a rear button M1...M6, a stick or a trigger (0 left,
+    /// 1 right), a motor in the controller's order. The picture marks it.
     @State private var pointed: Int?
+    @State private var pointedStick: Int?
+    @State private var pointedTrigger: Int?
+    @State private var pointedMotor: Int?
+
+    /// Keeps `mark` at `value` while the pointer is over a view: for its `onHover`.
+    private func hover(_ mark: Binding<Int?>, _ value: Int) -> (Bool) -> Void {
+        { inside in
+            if inside {
+                mark.wrappedValue = value
+            } else if mark.wrappedValue == value {
+                mark.wrappedValue = nil
+            }
+        }
+    }
 
     // One side's cards: 0 is the left, 1 the right.
 
@@ -129,22 +170,14 @@ struct OverviewView: View {
         let range = link.settings.triggers[side]
         return Card(title: side == 0 ? "Left trigger" : "Right trigger", fill: true) {
             HStack(spacing: 14) {
-                // The dial with its two ends named under it.
-                VStack(spacing: 2) {
-                    TriggerDial(range: range).frame(height: 58)
-                    HStack {
-                        Text("0%")
-                        Spacer()
-                        Text("100%")
-                    }
-                    .font(.caption).foregroundStyle(.secondary)
-                }
-                .frame(width: 108)
+                RangeDial(range: range) { (side == 0 ? $0.leftTrigger : $0.rightTrigger).value }
+                    .frame(width: 108, height: 76)
                 Value(name: "Start", value: "\(range.lowerBound)", unit: "%")
                 Value(name: "End", value: "\(range.upperBound)", unit: "%")
             }
         }
         .frame(width: Theme.sideWidth)
+        .onHover(perform: hover($pointedTrigger, side))
     }
 
     @ViewBuilder private func stick(_ side: Int) -> some View {
@@ -165,6 +198,7 @@ struct OverviewView: View {
                     .frame(minHeight: 185, maxHeight: .infinity)
             }
             .frame(width: Theme.sideWidth)
+            .onHover(perform: hover($pointedStick, side))
         } else {
             // Keeps the picture in the middle while a stick's curve is not read yet.
             Color.clear.frame(width: Theme.sideWidth)
@@ -177,8 +211,11 @@ struct OverviewView: View {
                 Image(systemName: "dot.radiowaves.left.and.right").font(.title).foregroundStyle(.secondary)
                     .accessibilityHidden(true)
                 // The motors answer in the order bottom left, bottom right, top left, top right.
-                Value(name: "Top", value: "\(link.settings.vibration[side + 2])", unit: "%")
-                Value(name: "Bottom", value: "\(link.settings.vibration[side])", unit: "%")
+                ForEach([(name: "Top", motor: side + 2), (name: "Bottom", motor: side)], id: \.motor) { row in
+                    Value(name: row.name, value: "\(link.settings.vibration[row.motor])", unit: "%")
+                        .contentShape(Rectangle())
+                        .onHover(perform: hover($pointedMotor, row.motor))
+                }
             }
         }
         .frame(width: Theme.sideWidth)
@@ -195,13 +232,7 @@ struct OverviewView: View {
                         value: link.settings.rearButtons[button].map(ControllerSettings.buttonName) ?? "-"
                     )
                     .contentShape(Rectangle())
-                    .onHover { inside in
-                        if inside {
-                            pointed = button
-                        } else if pointed == button {
-                            pointed = nil
-                        }
-                    }
+                    .onHover(perform: hover($pointed, button))
                 }
             }
         }
@@ -225,9 +256,12 @@ struct OverviewView: View {
                     if link.loaded {
                         stick(0)
                     }
-                    ControllerPicture(marked: pointed, rearButtons: link.settings.rearButtons)
-                        .frame(maxWidth: 520)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ControllerPicture(
+                        marked: pointed, motors: pointedMotor != nil, motor: pointedMotor, markedStick: pointedStick,
+                        markedTrigger: pointedTrigger, rearButtons: link.settings.rearButtons
+                    )
+                    .frame(maxWidth: 520)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     if link.loaded {
                         stick(1)
                     }

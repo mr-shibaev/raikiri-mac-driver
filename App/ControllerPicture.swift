@@ -41,23 +41,6 @@ private func area(_ corners: [(Double, Double)], soft: Double = 0) -> Path {
     return soft == 0 ? path : path.union(path.strokedPath(StrokeStyle(lineWidth: soft * 2, lineJoin: .round)))
 }
 
-/// Traced columns as one closed outline, the corners between them rounded off.
-private func outline(_ columns: [[Double]]) -> Path {
-    let ring = columns.map { at($0[0], $0[1]) } + columns.reversed().map { at($0[0], $0[2]) }
-    func between(_ index: Int) -> CGPoint {
-        let from = ring[index % ring.count]
-        let next = ring[(index + 1) % ring.count]
-        return at((from.x + next.x) / 2, (from.y + next.y) / 2)
-    }
-    var shell = Path()
-    shell.move(to: between(ring.count - 1))
-    for index in ring.indices {
-        shell.addQuadCurve(to: between(index), control: ring[index])
-    }
-    shell.closeSubpath()
-    return shell
-}
-
 /// The same shape on the other half of the sheet.
 private func mirrored(_ shape: Path) -> Path {
     shape.applying(CGAffineTransform(translationX: 440, y: 0).scaledBy(x: -1, y: 1))
@@ -65,48 +48,49 @@ private func mirrored(_ shape: Path) -> Path {
 
 struct ControllerPicture: View {
     /// A rear button to mark, M1...M6: the picture turns to the side that button is on.
-    /// The first view is shown only while no button has been marked yet.
     var marked: Int?
     /// True to show the four vibration motors on the front.
     var motors = false
     /// The motor to mark, in the controller's order: bottom left, bottom right, top left, top right.
     var motor: Int?
+    /// The stick to mark on the front: 0 is the left one, 1 the right.
+    var markedStick: Int?
+    /// The trigger to mark, 0 left or 1 right: it is seen best from the top.
+    var markedTrigger: Int?
+    /// The colors of the left strip, the right strip and the logo's dot; several colors of one
+    /// light run along it. The app's own color unless the page is about the lights.
+    var lights = [[Color]](repeating: [Theme.accent], count: 3)
+    /// False for a picture that stays on its front, without the choice of a view under it.
+    var turns = true
     /// What the rear buttons act as, by button code. The controller reports a rear button as the
     /// button it acts as, so that is what lights it up here: it cannot be told from the real one.
     var rearButtons: [Int: UInt8] = [:]
-    /// The view shown first: 0 is the front, 1 the back, 2 the top.
-    var first = 0
-    /// Counts the controller's input changes: each one redraws the picture.
-    @State private var changes = 0
+    /// The view shown: 0 is the front, 1 the back, 2 the top.
     @State private var view = 0
-
-    /// Has every connected controller report its input changes.
-    private func watch() {
-        for controller in GCController.controllers() {
-            controller.extendedGamepad?.valueChangedHandler = { _, _ in
-                // GameController calls its handlers on the main queue.
-                MainActor.assumeIsolated { changes += 1 }
-            }
-        }
-        changes += 1
-    }
 
     var body: some View {
         let pad = GCController.controllers().first?.extendedGamepad
         // SwiftUI redraws a canvas only when what its closure captured has changed, and the gamepad
         // object stays the same one. Capturing the count makes every input change redraw it.
-        let stamp = changes
+        let stamp = LiveInput.shared.changes
+        // The same goes for the view: held only through this struct, a change of it is missed.
+        let shown = view
         VStack(spacing: 10) {
             Canvas { context, size in
                 _ = stamp
-                // Drawn on a 440 x 320 sheet. The back and the top are drawn as if seen through
-                // the controller: what is under the left hand stays on the left, so nobody has to
-                // turn the picture over in their head.
+                let view = shown
+                // Drawn on a 440 x 320 sheet. The back is drawn as if seen through the controller:
+                // what is under the left hand stays on the left, so nobody has to turn the
+                // picture over in their head.
                 context.scaleBy(x: size.width / 440, y: size.width / 440)
                 if view == 2 {
                     // The top is less tall than the sheet. It sits in the middle of it, so that
-                    // nothing under the picture moves when the view changes.
-                    context.translateBy(x: 0, y: 60)
+                    // nothing under the picture moves when the view changes. It was traced with
+                    // the triggers at the bottom and is shown upside down, the way the player
+                    // sees it when tipping the controller's far edge up: triggers at the top,
+                    // left hand on the left.
+                    context.translateBy(x: 0, y: 259)
+                    context.scaleBy(x: 1, y: -1)
                 }
                 func light(_ shape: Path, _ lit: Double, in context: GraphicsContext) {
                     if lit > 0 {
@@ -116,21 +100,30 @@ struct ControllerPicture: View {
                     }
                 }
                 // A light strip: a line with a soft glow around it.
-                func strip(_ line: Path, _ width: Double) {
+                func strip(_ line: Path, _ width: Double, _ colors: [Color]) {
                     var rim = context
-                    rim.addFilter(.shadow(color: Theme.accent.opacity(0.6), radius: 3))
+                    rim.addFilter(.shadow(color: colors[0].opacity(0.6), radius: 3))
+                    let ends = line.boundingRect
                     rim.stroke(
-                        line, with: .color(Theme.accent),
+                        line,
+                        with: .linearGradient(
+                            Gradient(colors: colors), startPoint: at(0, ends.minY), endPoint: at(0, ends.maxY)),
                         style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
                 }
                 // A part that stands out of the shell: a dark foot and a lighter top just above it.
                 func draw(_ shape: Path, lit: Double, top: Double = 0.3) {
-                    context.fill(shape.offsetBy(dx: 0, dy: 2), with: .color(tone(0.05)))
+                    context.fill(shape.offsetBy(dx: 0, dy: view == 2 ? -2 : 2), with: .color(tone(0.05)))
                     context.fill(shape, with: .color(tone(top)))
                     light(shape, lit, in: context)
                 }
                 func name(_ text: String, _ place: CGPoint, lit: Bool = false) {
-                    context.draw(
+                    // The top view is upside down, its words are not.
+                    var upright = context
+                    if view == 2 {
+                        upright.translateBy(x: 0, y: 2 * place.y)
+                        upright.scaleBy(x: 1, y: -1)
+                    }
+                    upright.draw(
                         Text(text).font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(lit ? Theme.accent : .white.opacity(0.6)),
                         at: place)
@@ -153,11 +146,12 @@ struct ControllerPicture: View {
                 }
                 // A stick: a well, a ring in it, and a cap with a dish that follows the stick.
                 func stick(
-                    _ midX: Double, _ midY: Double, _ input: GCControllerDirectionPad?,
+                    _ side: Int, _ midX: Double, _ midY: Double, _ input: GCControllerDirectionPad?,
                     _ click: GCControllerButtonInput?
                 ) {
                     context.fill(circle(midX, midY, 35.5), with: .color(tone(0.05)))
                     context.fill(circle(midX, midY, 31), with: .color(tone(0.19)))
+                    light(circle(midX, midY, 31), markedStick == side ? 0.7 : 0, in: context)
                     let capX = midX + Double(input?.xAxis.value ?? 0) * 8
                     let capY = midY - Double(input?.yAxis.value ?? 0) * 8
                     let pressed = click?.isPressed == true
@@ -172,7 +166,7 @@ struct ControllerPicture: View {
                 let rightBumper = pad?.rightShoulder.isPressed == true ? 1.0 : 0
 
                 let columns = [ControllerOutline.front, ControllerOutline.back, ControllerOutline.top][view]
-                let shell = outline(columns)
+                let shell = ControllerOutline.shell(columns)
                 if view == 0 {
                     // The triggers are behind the bumpers: only a low back shows over each shoulder,
                     // along its curve and darker than what is in front of it.
@@ -188,12 +182,14 @@ struct ControllerPicture: View {
                 if view != 2 {
                     // The light strips glow along the outer edge of the grips, from the middle of
                     // the side down around the tip: the shell covers the inner half of the line.
-                    var strips = Path()
-                    for side in [Array(columns.prefix(12)), Array(columns.suffix(12).reversed())] {
-                        strips.addLines(
+                    for (side, colors) in zip(
+                        [Array(columns.prefix(12)), Array(columns.suffix(12).reversed())], lights)
+                    {
+                        var line = Path()
+                        line.addLines(
                             side.prefix(10).reversed().map { at($0[0], $0[1]) } + side.map { at($0[0], $0[2]) })
+                        strip(line, 9, colors)
                     }
-                    strip(strips, 5)
                 }
                 context.fill(shell, with: .color(tone(0.14)))
                 // What lies on the shell's surface is cut to the shell.
@@ -205,17 +201,19 @@ struct ControllerPicture: View {
                 }
 
                 if view == 2 {
-                    // Seen from the side of the triggers, over the top edge and across the face:
-                    // the face is the band at the top, under it the bumpers with the cable's
-                    // socket between them, under those the triggers and the underside.
+                    // The numbers are the traced ones, before the picture is turned over: the face
+                    // is the band at their top, under it the bumpers with the cable's socket
+                    // between them, under those the triggers and the underside.
                     zone(
                         area([(30, 0), (410, 0), (400, 72), (424, 106), (424, 118), (16, 118), (16, 106), (40, 72)]),
                         0.2)
                     zone(box(113, 118, 216, 90, 0), 0.1)
                     zone(box(171, 83, 104.4, 39.5, 0), 0.17)
                     context.fill(box(208.8, 93.2, 28.7, 10.9, 5.4), with: .color(tone(0.05)))
-                    for (corners, lit) in zip(ControllerOutline.topTriggers, [leftTrigger, rightTrigger]) {
-                        draw(area(corners, soft: 2), lit: lit, top: 0.22)
+                    for (side, lit) in [leftTrigger, rightTrigger].enumerated() {
+                        draw(
+                            area(ControllerOutline.topTriggers[side], soft: 2),
+                            lit: max(lit, markedTrigger == side ? 0.45 : 0), top: 0.22)
                     }
                     for (corners, lit) in zip(ControllerOutline.topBumpers, [leftBumper, rightBumper]) {
                         draw(area(corners, soft: 2), lit: lit, top: 0.27)
@@ -254,10 +252,10 @@ struct ControllerPicture: View {
                         draw(button.shape, lit: button.input?.isPressed == true ? 1 : 0)
                     }
                     // The ends of the light strips show at the tips of the grips.
-                    var tips = Path()
-                    tips.addLines([at(30.2, 104.6), at(15.8, 99.5)])
-                    tips.addLines([at(412.4, 102.1), at(424.5, 96.5)])
-                    strip(tips, 2.5)
+                    let tips = [[at(30.2, 104.6), at(15.8, 99.5)], [at(412.4, 102.1), at(424.5, 96.5)]]
+                    for (tip, colors) in zip(tips, lights) {
+                        strip(Path { $0.addLines(tip) }, 4, colors)
+                    }
                     return
                 }
 
@@ -306,12 +304,16 @@ struct ControllerPicture: View {
 
                 rear(5, leaning(169.3, 77.5, 0.78), at(152, 60))
                 rear(6, leaning(270.7, 77.5, -0.78), at(288, 60))
-                stick(105.6, 106.2, pad?.leftThumbstick, pad?.leftThumbstickButton)
-                stick(278.7, 171.8, pad?.rightThumbstick, pad?.rightThumbstickButton)
+                stick(0, 105.6, 106.2, pad?.leftThumbstick, pad?.leftThumbstickButton)
+                stick(1, 278.7, 171.8, pad?.rightThumbstick, pad?.rightThumbstickButton)
                 // The d-pad sits in a dish; the pill under it all is the pairing button, not an input.
                 context.fill(circle(164, 175.2, 35), with: .color(tone(0.05)))
                 context.fill(box(155, 166.2, 18, 18, 2), with: .color(tone(0.3)))
                 draw(box(208.5, 196, 22, 10, 5), lit: 0)
+                // Where the maker's logo glows a plain dot stands in for it: a ring drawn as
+                // wide as itself.
+                context.fill(circle(220, 128, 11), with: .color(tone(0.05)))
+                strip(circle(220, 128, 4), 8, lights[2])
                 let buttons: [(shape: Path, input: GCControllerButtonInput?)] = [
                     (box(153.5, 142.7, 21, 24), pad?.dpad.up), (box(153.5, 183.7, 21, 24), pad?.dpad.down),
                     (box(131.5, 164.7, 24, 21), pad?.dpad.left), (box(172.5, 164.7, 24, 21), pad?.dpad.right),
@@ -337,25 +339,45 @@ struct ControllerPicture: View {
                             .foregroundStyle(.white.opacity(pressed ? 1 : 0.65)),
                         at: letter.at)
                 }
-                if motors {
-                    // Two motors in the grips and two at the triggers, in the controller's order.
-                    for (index, place) in [at(56, 236), at(384, 236), at(84, 62), at(356, 62)].enumerated() {
-                        context.fill(circle(place.x, place.y, 12), with: .color(tone(0.05)))
-                        draw(circle(place.x, place.y, 7.5), lit: motor == index ? 1 : 0)
-                    }
-                }
+                drawMotors(in: context)
             }
             .aspectRatio(440.0 / 320, contentMode: .fit)
             .accessibilityLabel(pad == nil ? "Controller picture, no controller" : "Controller picture, live input")
-            Tabs(names: ["Front", "Back", "Top"], selection: $view)
+            if turns {
+                Tabs(names: ["Front", "Back", "Top"], selection: $view)
+            }
         }
-        // M1...M4 are on the back, M5 and M6 on the front. When the mark goes away the picture
-        // stays as it is turned.
-        .onChange(of: marked, initial: true) { before, _ in
-            view = marked.map { $0 < 5 ? 1 : 0 } ?? (before == nil ? first : view)
+        // The picture turns to what is marked: M1...M4 are on the back, a trigger shows from the
+        // top, the rest is on the front. When the mark goes away it stays as it is turned.
+        .onChange(of: side, initial: true) {
+            view = side ?? view
         }
-        .onAppear { watch() }
-        .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidConnect)) { _ in watch() }
-        .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidDisconnect)) { _ in changes += 1 }
+    }
+}
+
+// Apart from the drawing above only to keep that one within a length that still reads.
+extension ControllerPicture {
+    /// Two motors in the grips and two at the triggers, in the controller's order. Each is a dot
+    /// with two rings going out from it; the marked one is bright.
+    private func drawMotors(in context: GraphicsContext) {
+        for (index, place) in [at(48, 278), at(392, 278), at(62, 68), at(378, 68)].enumerated() where motors {
+            let bright = motor == index ? 1 : 0.45
+            var rings = context
+            rings.addFilter(.shadow(color: Theme.accent.opacity(motor == index ? 0.7 : 0), radius: 5))
+            rings.fill(circle(place.x, place.y, 12), with: .color(Theme.accent.opacity(bright)))
+            for (radius, share) in [(20.0, 0.6), (28, 0.3)] {
+                rings.stroke(
+                    circle(place.x, place.y, radius), with: .color(Theme.accent.opacity(bright * share)),
+                    lineWidth: 4)
+            }
+        }
+    }
+
+    /// The view that shows what is marked, if anything is.
+    private var side: Int? {
+        if let marked {
+            return marked < 5 ? 1 : 0
+        }
+        return markedTrigger != nil ? 2 : markedStick != nil || motor != nil ? 0 : nil
     }
 }

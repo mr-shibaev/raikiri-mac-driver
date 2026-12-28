@@ -131,6 +131,7 @@ struct RaikiriDriverApp: App {
     private let installer = Installer()
     private let link = ControllerLink()
     @State private var pane = "Device Information"
+    @State private var choosingProfile = false
 
     // The command runs from here, not from the window's onAppear: onAppear did not fire when
     // the app was started from a script.
@@ -182,10 +183,46 @@ struct RaikiriDriverApp: App {
                         .accessibilityElement()
                         .accessibilityLabel("Battery \(battery) percent\(link.settings.charging ? ", charging" : "")")
                     }
+                    if link.loaded, let active = link.settings.profile,
+                        ControllerSettings.profileNames.indices.contains(active)
+                    {
+                        Text("Profile").font(.callout).foregroundStyle(.secondary).padding(.top, 14)
+                        Button {
+                            choosingProfile = true
+                        } label: {
+                            HStack {
+                                Text(ControllerSettings.profileNames[active])
+                                Spacer()
+                                Image(systemName: "chevron.down").font(.caption).foregroundStyle(.secondary)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .buttonStyle(PanelButton())
+                        .accessibilityLabel("Profile: \(ControllerSettings.profileNames[active])")
+                        .popover(isPresented: $choosingProfile, arrowEdge: .bottom) {
+                            VStack(spacing: 8) {
+                                ForEach(ControllerSettings.profileNames.indices, id: \.self) { index in
+                                    Button {
+                                        link.selectProfile(index)
+                                        choosingProfile = false
+                                    } label: {
+                                        Text(ControllerSettings.profileNames[index])
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                    }
+                                    .buttonStyle(PanelButton(lit: index == active))
+                                    .accessibilityAddTraits(index == active ? .isSelected : [])
+                                }
+                            }
+                            .frame(width: 154)
+                            .padding(12)
+                            .background(Theme.background)
+                            .environment(\.colorScheme, .dark)
+                        }
+                    }
                     Spacer().frame(height: 18)
                     let panes = [
                         ("Device Information", "square.grid.2x2"), ("Settings", "slider.horizontal.3"),
-                        ("Driver", "cpu"),
+                        ("Lighting", "sun.max"), ("Driver", "cpu"),
                     ]
                     ForEach(panes, id: \.0) { name, icon in
                         Button {
@@ -252,6 +289,8 @@ struct RaikiriDriverApp: App {
                         }
                     } else if pane == "Settings" {
                         SettingsView(link: link)
+                    } else if pane == "Lighting" {
+                        LightingView(link: link)
                     } else {
                         OverviewView(link: link)
                     }

@@ -2,11 +2,31 @@
 // front and the back from the maker's product photos, the top from a review's photo taken from
 // the side of the triggers. All on the picture's 440 x 320 sheet.
 
+import SwiftUI
+
 enum ControllerOutline {
     /// An outline as "x,top,bottom" columns from left to right: where the shape begins and ends
     /// in that column.
     static func trace(_ text: String) -> [[Double]] {
         text.split(whereSeparator: \.isWhitespace).map { $0.split(separator: ",").compactMap { Double($0) } }
+    }
+
+    /// Traced columns as one closed shape, the corners between them rounded off.
+    static func shell(_ columns: [[Double]]) -> Path {
+        let ring =
+            columns.map { CGPoint(x: $0[0], y: $0[1]) } + columns.reversed().map { CGPoint(x: $0[0], y: $0[2]) }
+        func between(_ index: Int) -> CGPoint {
+            let from = ring[index % ring.count]
+            let next = ring[(index + 1) % ring.count]
+            return CGPoint(x: (from.x + next.x) / 2, y: (from.y + next.y) / 2)
+        }
+        var shell = Path()
+        shell.move(to: between(ring.count - 1))
+        for index in ring.indices {
+            shell.addQuadCurve(to: between(index), control: ring[index])
+        }
+        shell.closeSubpath()
+        return shell
     }
 
     static let front = trace(
@@ -37,7 +57,8 @@ enum ControllerOutline {
         424.6,247.4,264.4
         """)
 
-    /// The top, seen from the side of the triggers and turned like the back. The sticks and the
+    /// The top, seen from the side of the triggers and turned like the back; the picture shows it
+    /// upside down, triggers at the top. The sticks and the
     /// d-pad stand up in front of the far edge in the photo: there the edge runs straight between
     /// the points seen on both sides of them.
     static let top = trace(

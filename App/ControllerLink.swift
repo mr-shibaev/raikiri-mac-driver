@@ -89,15 +89,21 @@ final class ControllerLink {
         write([])
     }
 
+    /// Has the controller use another of its profiles and reads that profile's settings.
+    func selectProfile(_ profile: Int) {
+        settings.profile = profile
+        write([], after: [ControllerSettings.selectProfile(profile)])
+    }
+
     /// Sends changes to the controller, has it save them, sends `after` and reads everything
-    /// back. Nothing is sent for an empty list of changes: that is a plain refresh.
+    /// back. With no changes there is no save: `after` alone goes out, or nothing, a plain refresh.
     func write(_ changes: [[UInt8]], after: [[UInt8]] = []) {
         // ponytail: no timeout and no polling, so a controller that turns off keeps its last
         // values on screen until the next refresh. Poll once it is known that asking does not
         // keep the controller awake.
         // Changes still waiting to go out stay in the queue; requests are simply asked again.
         let unsent = pending.prefix { $0.first != 0x12 }
-        let saved = changes.isEmpty ? [] : changes + [ControllerSettings.save] + after
+        let saved = (changes.isEmpty ? [] : changes + [ControllerSettings.save]) + after
         pending = (unsent + saved + ControllerSettings.requests)[...]
         if unsent.isEmpty {
             sendNext()

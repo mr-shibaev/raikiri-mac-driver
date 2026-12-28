@@ -2,6 +2,7 @@
 // The tabs are those of the controller maker's settings page, so that the same thing is found
 // in the same place.
 
+import GameController
 import SwiftUI
 
 struct SettingsView: View {
@@ -15,6 +16,20 @@ struct SettingsView: View {
     @State private var choosing = false
     /// The vibration motor whose strength was changed last on the Vibration tab.
     @State private var motor: Int?
+    /// True while the reset of everything waits for a yes.
+    @State private var resetting = false
+
+    /// A card's own reset, for its top right corner: `changes` puts that card's settings back
+    /// to what the controller ships with and returns what to send.
+    private func reset(_ what: String, changes: @escaping () -> [[UInt8]]) -> some View {
+        Button("Reset") { link.write(changes()) }
+            .buttonStyle(PanelButton(small: true))
+            .help("Puts \(what) back to what the controller ships with")
+            .accessibilityLabel("Reset \(what)")
+            // On the title's line, its right edge on the card's content edge.
+            .padding(.top, 12)
+            .padding(.trailing, 16)
+    }
 
     /// One side's settings on each side of the picture: the left hand's on the left. The
     /// columns are those of the Device Information page.
@@ -27,12 +42,11 @@ struct SettingsView: View {
     }
 
     private var triggers: some View {
-        // The picture shows the top, where the triggers are.
-        around(ControllerPicture(rearButtons: link.settings.rearButtons, first: 2)) { side in
+        around(ControllerPicture(rearButtons: link.settings.rearButtons)) { side in
             let send = { link.write([ControllerSettings.setTrigger(side, link.settings.triggers[side])]) }
             Card(title: side == 0 ? "Left trigger" : "Right trigger") {
-                TriggerDial(range: link.settings.triggers[side])
-                    .frame(width: 180, height: 96)
+                RangeDial(range: link.settings.triggers[side]) { (side == 0 ? $0.leftTrigger : $0.rightTrigger).value }
+                    .frame(width: 240, height: 140)
                     .frame(maxWidth: .infinity)
                 // ponytail: the controller's own limits are not known, so the two ends are
                 // kept well apart. Widen once the limits are known.
@@ -48,6 +62,9 @@ struct SettingsView: View {
                         get: { link.settings.triggers[side].upperBound },
                         set: { link.settings.triggers[side] = link.settings.triggers[side].lowerBound...$0 }),
                     range: 55...100, done: send)
+            }
+            .overlay(alignment: .topTrailing) {
+                reset(side == 0 ? "the left trigger" : "the right trigger") { link.settings.resetTrigger(side) }
             }
         }
     }
@@ -76,7 +93,25 @@ struct SettingsView: View {
                         // two Customize slots, once somebody needs it.
                         CurveChart(curve: curve).frame(height: 320)
                     }
-                    Card(title: "Range") {
+                    .overlay(alignment: .topTrailing) {
+                        // As in Gear Link: the chosen curve of the chosen stick, with its range.
+                        reset("this curve of this stick, with its range and inverts") {
+                            link.settings.resetCurve(stick: stick, slot: slot)
+                        }
+                    }
+                    // The picture marks the stick being set up.
+                    ControllerPicture(markedStick: stick, turns: false, rearButtons: link.settings.rearButtons)
+                        .frame(width: 280)
+                        .frame(maxHeight: .infinity)
+                    Card(title: "Range", fill: true) {
+                        // The stick's travel in use, from the dead zone to the outer threshold. It
+                        // fills up by how far the stick is from its middle, in any direction.
+                        RangeDial(range: min(curve.deadZone, curve.outerThreshold)...curve.outerThreshold) {
+                            let pad = stick == 0 ? $0.leftThumbstick : $0.rightThumbstick
+                            return min(1, hypot(pad.xAxis.value, pad.yAxis.value))
+                        }
+                        .frame(width: 240, height: 140)
+                        .frame(maxWidth: .infinity)
                         // The curve has to keep rising, so both ends stop short of its points.
                         LevelSlider(
                             name: "Dead Zone",
@@ -104,6 +139,8 @@ struct SettingsView: View {
                     }
                     .frame(width: 320)
                 }
+                // As tall as the curve's card, so that the range's card can fill that height.
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -155,13 +192,23 @@ struct SettingsView: View {
     private var buttons: some View {
         // The picture turns to the side the chosen button is on.
         around(ControllerPicture(marked: rear, rearButtons: link.settings.rearButtons)) { side in
-            column(side == 0 ? [5, 2, 4] : [6, 1, 3])
+            let buttons = side == 0 ? [5, 2, 4] : [6, 1, 3]
+            Card(title: side == 0 ? "Left buttons" : "Right buttons") {
+                column(buttons)
+            }
+            .overlay(alignment: .topTrailing) {
+                reset(side == 0 ? "the left buttons" : "the right buttons") {
+                    link.settings.resetRearButtons(buttons)
+                }
+            }
         }
     }
 
     private var vibration: some View {
         // The picture shows the four motors and marks the one whose strength was changed last.
-        around(ControllerPicture(motors: true, motor: motor, rearButtons: link.settings.rearButtons)) { side in
+        let picture = ControllerPicture(
+            motors: true, motor: motor, turns: false, rearButtons: link.settings.rearButtons)
+        return around(picture) { side in
             Card(title: side == 0 ? "Left motors" : "Right motors") {
                 // The motors are numbered bottom left, bottom right, top left, top right.
                 ForEach([side + 2, side], id: \.self) { motor in
@@ -184,13 +231,32 @@ struct SettingsView: View {
                     }
                 }
             }
+            .overlay(alignment: .topTrailing) {
+                reset(side == 0 ? "the left motors" : "the right motors") {
+                    link.settings.resetMotors([side + 2, side])
+                }
+            }
         }
     }
 
     var body: some View {
         Page(title: "Settings") {
             VStack(alignment: .leading, spacing: 16) {
-                Tabs(names: ["Trigger", "Stick", "Button Settings", "Vibration"], selection: $tab)
+                HStack {
+                    Tabs(names: ["Trigger", "Stick", "Button Settings", "Vibration"], selection: $tab)
+                    Spacer()
+                    // Not a tab's reset: it stands apart from the cards and says what it covers.
+                    Button("Reset all settings") { resetting = true }
+                        .buttonStyle(PanelButton())
+                        .disabled(!link.loaded)
+                        .confirmationDialog("Reset all settings?", isPresented: $resetting) {
+                            Button("Reset all settings", role: .destructive) { link.write(link.settings.resetAll()) }
+                        } message: {
+                            Text(
+                                "Both triggers, every curve of both sticks, the rear buttons and vibration of "
+                                    + "this profile go back to what the controller ships with.")
+                        }
+                }
                 if !link.loaded {
                     Text(
                         link.deviceName == nil

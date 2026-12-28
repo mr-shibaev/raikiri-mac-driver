@@ -63,7 +63,8 @@ probe:
 icon:
 	@mkdir -p build
 	swiftc -O -swift-version 6 -warnings-as-errors -o build/raikiri-icon \
-		App/ControllerPicture.swift App/ControllerOutline.swift App/Theme.swift Tools/icon/main.swift
+		App/ControllerPicture.swift App/ControllerOutline.swift App/LiveInput.swift App/Theme.swift \
+		Tools/icon/main.swift
 	build/raikiri-icon
 
 # Report translation and settings parsing tests; they need no device and no signing. The C++

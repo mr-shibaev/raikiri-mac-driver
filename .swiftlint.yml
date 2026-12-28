@@ -13,3 +13,5 @@ identifier_name:
   min_length: 2 # lx, ly, lt: the usual names of gamepad axes
 function_parameter_count: 6 # six analog axes
 large_tuple: 3
+cyclomatic_complexity:
+  ignores_case_statements: true # the settings parser is one switch over the kinds of answers

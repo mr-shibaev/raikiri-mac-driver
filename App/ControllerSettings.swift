@@ -23,16 +23,46 @@ struct StickCurve: Equatable {
     }
 }
 
+/// How one of the controller's lights glows.
+struct Light: Equatable {
+    /// See `ControllerSettings.effects`; 0xf0 is switched off.
+    var effect = 0
+    /// In percent. Gear Link offers 0, 25, 50, 75 and 100.
+    var brightness = 50
+    var red = 255
+    var green = 255
+    var blue = 255
+    /// The other way round, for the effects that run along the light.
+    var reversed = false
+    /// A new color every time instead of the one above, for the comet.
+    var random = false
+    /// See `ControllerSettings.speeds`.
+    var speed = 0x2d
+}
+
 struct ControllerSettings {
     static let curveNames = ["Linear", "Rapid", "Gentle", "Customize 1", "Customize 2"]
+    /// The lights, by zone 1...3: a strip along each grip and the maker's logo on the face.
+    static let zoneNames = ["Left", "Right", "Logo"]
+    /// The first four are what Gear Link offers for a single zone, all seven for all at once.
+    static let effects: [(code: Int, name: String)] = [
+        (0, "Static"), (1, "Breathing"), (2, "Color cycle"), (4, "Reactive"), (3, "Rainbow"), (5, "Comet"),
+        (6, "Battery mode"),
+    ]
+    static let speeds: [(code: Int, name: String)] = [(0x5a, "Slow"), (0x2d, "Normal"), (0x1e, "Fast")]
     /// In the order the controller numbers its motors.
     static let motorNames = ["Bottom left", "Bottom right", "Top left", "Top right"]
 
     /// Everything the overview shows, in the order to ask for it.
     static let requests: [[UInt8]] =
-        [[0x12, 0x04, 0x00], [0x12, 0x01, 0x01], [0x12, 0x02, 0x00], [0x12, 0x01, 0x00], [0x12, 0x01, 0x0e]]
-        + (UInt8(0x02)...0x0d).map { [0x12, 0x01, $0] }
+        [
+            [0x12, 0x04, 0x00], [0x12, 0x00, 0x00], [0x12, 0x01, 0x01], [0x12, 0x02, 0x00], [0x12, 0x01, 0x00],
+            [0x12, 0x01, 0x0e],
+        ] + (UInt8(0x02)...0x0d).map { [0x12, 0x01, $0] } + (UInt8(0x00)...0x03).map { [0x12, 0x03, $0] }
 
+    /// The controller keeps five sets of the settings below and uses one of them: 0...4.
+    static let profileNames = ["Profile 1", "Profile 2", "Profile 3", "Profile 4", "Profile 5"]
+    var profile: Int?
     var battery: Int?
     /// The charging cable is in. The controller says so at a full battery too.
     var charging = false
@@ -48,6 +78,10 @@ struct ControllerSettings {
     var curves: [[Int: StickCurve]] = [[:], [:]]
     /// The slot each stick uses: left, then right.
     var selectedCurve: [Int?] = [nil, nil]
+    /// The lights by zone, see `zoneNames`.
+    var lights: [Int: Light] = [:]
+    /// The zone that was set last: 0 when all three were set at once, as one.
+    var lightZone: Int?
 
     /// Where the extra buttons M1...M6 are, as the hands holding the controller find them: four
     /// paddles on the back and two small buttons on the front, above View and Menu.
@@ -73,6 +107,9 @@ struct ControllerSettings {
         guard answer.count >= 20, answer[0] == 0x12 else { return false }
         let data = answer.dropFirst(4).map(Int.init)
         switch (answer[1], answer[2]) {
+        case (0x00, 0x00):
+            // The rest of this answer is about the controller itself and is not decoded.
+            profile = data[6]
         case (0x04, 0x00):
             battery = data[0]
             lowBatteryAlert = data[2]
@@ -83,8 +120,13 @@ struct ControllerSettings {
             vibration = Array(data[0..<4])
         case (0x01, 0x00), (0x01, 0x0e):
             // M1...M4 come in one answer, M5 and M6 in the other: four bytes a button, its code first.
+            // A profile nobody has changed has each back paddle as its own code, 0x10 for M1 and
+            // so on. The controller sends nothing for those and Gear Link shows them as disabled.
             let first = answer[2] == 0 ? 1 : 5
-            for button in first...min(first + 3, 6) { rearButtons[button] = answer[4 + ((button - first) * 4)] }
+            for button in first...min(first + 3, 6) {
+                let code = answer[4 + ((button - first) * 4)]
+                rearButtons[button] = code == 0x0f + button ? 0xff : code
+            }
         case (0x01, 0x0c), (0x01, 0x0d):
             selectedCurve[Int(answer[2]) - 0x0c] = data[0]
         case (0x01, 0x02...0x0b):
@@ -92,6 +134,12 @@ struct ControllerSettings {
             curves[slot / 5][slot % 5] = StickCurve(
                 deadZone: data[0], points: (0..<4).map { (x: data[1 + ($0 * 2)], y: data[2 + ($0 * 2)]) },
                 outerThreshold: data[9], invertX: data[10] != 0, invertY: data[11] != 0)
+        case (0x03, 0x00):
+            lightZone = data[0]
+        case (0x03, 0x01...0x03):
+            lights[Int(answer[2])] = Light(
+                effect: data[0], brightness: data[1], red: data[2], green: data[3], blue: data[4],
+                reversed: data[5] != 0, random: data[6] != 0, speed: data[7])
         default:
             return false
         }
@@ -103,6 +151,11 @@ struct ControllerSettings {
 /// value. A change lives until the controller is switched off unless `save` follows it.
 extension ControllerSettings {
     static let save: [UInt8] = [0x52, 0x01]
+
+    /// Has the controller use another profile, see `profileNames`. Gear Link sends no save after it.
+    static func selectProfile(_ profile: Int) -> [UInt8] {
+        [0x52, 0x00, UInt8(profile)]
+    }
 
     /// Trigger 0 is the left one, 1 the right.
     static func setTrigger(_ trigger: Int, _ range: ClosedRange<Int>) -> [UInt8] {
@@ -130,8 +183,66 @@ extension ControllerSettings {
         [0x51, 0x09, UInt8(motor), 0, UInt8(strength)]
     }
 
+    /// Zone 1...3, or 0 for all three at once.
+    static func setLight(zone: Int, _ light: Light) -> [UInt8] {
+        [0x51, 0x04, UInt8(zone), 0, UInt8(light.effect), UInt8(light.brightness)]
+            + [UInt8(light.red), UInt8(light.green), UInt8(light.blue)]
+            + [light.reversed ? 1 : 0, light.random ? 1 : 0, UInt8(light.speed)]
+    }
+
     /// Rear button M1...M6 acts as the button with this code; the "Disabled" code is its own kind.
     static func setRearButton(_ button: Int, code: UInt8) -> [UInt8] {
         [0x51, 0, 0, 0, UInt8(0x0f + button), 0x02, code, code == 0xff ? 0x01 : 0x02]
+    }
+}
+
+/// Resets. The controller has no command for one: Gear Link's Reset buttons write the values
+/// below, and so do these. Each puts a part of the settings back to those values here and
+/// returns the changes that do the same in the controller.
+extension ControllerSettings {
+    /// The curves Gear Link's Reset writes, by slot. Captured for the left stick; the right one
+    /// is taken to be the same.
+    static let factoryCurves: [StickCurve] = [
+        [(24, 20), (43, 40), (62, 60), (81, 80)], [(19, 40), (34, 70), (52, 85), (76, 95)],
+        [(29, 5), (52, 15), (72, 30), (86, 60)], [(24, 20), (43, 40), (62, 60), (81, 80)],
+        [(24, 20), (43, 40), (62, 60), (81, 80)],
+    ].map { StickCurve(deadZone: 5, points: $0, outerThreshold: 100) }
+
+    mutating func resetTrigger(_ trigger: Int) -> [[UInt8]] {
+        triggers[trigger] = 10...90
+        return [Self.setTrigger(trigger, 10...90)]
+    }
+
+    mutating func resetCurve(stick: Int, slot: Int) -> [[UInt8]] {
+        curves[stick][slot] = Self.factoryCurves[slot]
+        return [Self.setCurve(stick: stick, slot: slot, Self.factoryCurves[slot])]
+    }
+
+    /// The four paddles on the back do nothing, the two front buttons press the sticks.
+    mutating func resetRearButtons(_ buttons: [Int]) -> [[UInt8]] {
+        buttons.map { button in
+            let code: UInt8 = button == 5 ? 0x04 : button == 6 ? 0x05 : 0xff
+            rearButtons[button] = code
+            return Self.setRearButton(button, code: code)
+        }
+    }
+
+    mutating func resetMotors(_ motors: [Int]) -> [[UInt8]] {
+        motors.map { motor in
+            vibration[motor] = 80
+            return Self.setVibration(motor: motor, strength: 80)
+        }
+    }
+
+    /// Everything above, with both sticks back on their first curve. Gear Link has no such
+    /// reset and never resets which curve is chosen: the first one is this app's choice.
+    mutating func resetAll() -> [[UInt8]] {
+        var changes = resetTrigger(0) + resetTrigger(1) + resetRearButtons(Array(1...6)) + resetMotors(Array(0..<4))
+        for stick in 0...1 {
+            for slot in 0..<5 { changes += resetCurve(stick: stick, slot: slot) }
+            selectedCurve[stick] = 0
+            changes.append(Self.selectCurve(stick: stick, slot: 0))
+        }
+        return changes
     }
 }
