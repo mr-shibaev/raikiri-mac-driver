@@ -238,32 +238,7 @@ struct RaikiriDriverApp: App {
                         .accessibilityAddTraits(pane == name ? .isSelected : [])
                     }
                     Spacer()
-                    // The author's page for tips, twice: the code for a phone, the button for
-                    // this Mac. Both pictures are the ones Buy Me a Coffee gives out: the page's
-                    // own code and the white button from cdn.buymeacoffee.com/buttons/v2.
-                    // The Mac App Store build has tips as in-app purchases instead.
-                    #if APPSTORE
-                        TipJar().padding(.bottom, 12)
-                    #else
-                        if let page = URL(string: "https://buymeacoffee.com/shibaev") {
-                            Image("BuyMeACoffee").resizable().scaledToFit()
-                                .padding(8)
-                                .background(.white, in: RoundedRectangle(cornerRadius: 10))
-                                .frame(width: 132)
-                                .frame(maxWidth: .infinity)
-                                .accessibilityLabel("QR code of the author's Buy Me a Coffee page")
-                                .padding(.bottom, 14)
-                            Link(destination: page) {
-                                Image("BuyMeACoffeeButton").resizable().scaledToFit()
-                                    .background(.white, in: RoundedRectangle(cornerRadius: 10))
-                            }
-                            .buttonStyle(.plain)
-                            .pointerStyle(.link)
-                            .accessibilityLabel("Buy me a coffee")
-                            .help("The driver is free. Opens the author's page for tips in the browser.")
-                            .padding(.bottom, 12)
-                        }
-                    #endif
+                    TipJar().padding(.bottom, 12)
                     Button("Refresh", systemImage: "arrow.clockwise") { link.refresh() }
                         .buttonStyle(PanelButton())
                         .disabled(link.deviceName == nil)

@@ -99,15 +99,25 @@ struct Card<Content: View>: View {
     }
 }
 
-/// A flat button in the app's colors; `lit` marks the chosen one of several, or the main action.
 /// Lifts a button while the pointer is over it: a shadow under it, a little more light on it,
 /// and the hand for a pointer. Every `PanelButton` has it; a plain button asks for it itself.
 struct Lifted: ViewModifier {
+    /// True for a control with no surface of its own, such as a checkbox: light and shadow do not
+    /// show on bare text, so a plate appears under it instead, without moving what is around.
+    var plate = false
     @Environment(\.isEnabled) private var enabled
     @State private var pointed = false
 
     func body(content: Content) -> some View {
         content
+            .padding(.horizontal, plate ? 6 : 0)
+            .padding(.vertical, plate ? 4 : 0)
+            .background(
+                Theme.raised.opacity(plate && pointed && enabled ? 1 : 0),
+                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+            )
+            .padding(.horizontal, plate ? -6 : 0)
+            .padding(.vertical, plate ? -4 : 0)
             .brightness(pointed && enabled ? 0.08 : 0)
             .shadow(color: .black.opacity(pointed && enabled ? 0.6 : 0), radius: 6, y: 3)
             .pointerStyle(enabled ? .link : .default)
@@ -115,6 +125,7 @@ struct Lifted: ViewModifier {
     }
 }
 
+/// A flat button in the app's colors; `lit` marks the chosen one of several, or the main action.
 struct PanelButton: ButtonStyle {
     var lit = false
     /// True for a button that sits beside a card's title and must not outweigh it.

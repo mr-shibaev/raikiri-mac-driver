@@ -1,5 +1,6 @@
-// Tips in the Mac App Store build, where a link to a page that takes money is not allowed:
-// in-app purchases, sold by the App Store. The other build has the Buy Me a Coffee link instead.
+// The sidebar's block for tips. In the Mac App Store build, where a link to a page that takes
+// money is not allowed, it sells in-app purchases through the App Store. The other build has the
+// author's Buy Me a Coffee page instead, twice: its code for a phone, a button for this Mac.
 
 #if APPSTORE
     import StoreKit
@@ -51,6 +52,54 @@
                     if case .verified(let paid) = update {
                         await paid.finish()
                     }
+                }
+            }
+        }
+    }
+#else
+    import SwiftUI
+
+    struct TipJar: View {
+        /// The code can be closed, and stays closed; a small button over the link brings it back.
+        @AppStorage("tipCodeHidden") private var hidden = false
+
+        var body: some View {
+            if let page = URL(string: "https://buymeacoffee.com/shibaev") {
+                VStack(alignment: .trailing, spacing: 14) {
+                    if hidden {
+                        Button("Show the QR code", systemImage: "qrcode") { hidden = false }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(PanelButton(small: true))
+                            .help("Show the QR code of the page for tips")
+                    } else {
+                        // The page's own code, as Buy Me a Coffee gives it out.
+                        Image("BuyMeACoffee").resizable().scaledToFit()
+                            .padding(8)
+                            .background(.white, in: RoundedRectangle(cornerRadius: 10))
+                            .frame(width: 132)
+                            .accessibilityLabel("QR code of the author's Buy Me a Coffee page")
+                            .overlay(alignment: .topTrailing) {
+                                Button("Hide the QR code", systemImage: "xmark") { hidden = true }
+                                    .labelStyle(.iconOnly)
+                                    .font(.system(size: 9, weight: .bold))
+                                    .frame(width: 20, height: 20)
+                                    .background(Theme.raised, in: Circle())
+                                    .buttonStyle(.plain)
+                                    .modifier(Lifted())
+                                    .offset(x: 9, y: -9)
+                                    .help("Hide the QR code")
+                            }
+                            .frame(maxWidth: .infinity)
+                    }
+                    // Their button too, from img.buymeacoffee.com/button-api, in the app's colors
+                    // and without its counter of supporters.
+                    Link(destination: page) {
+                        Image("BuyMeACoffeeButton").resizable().scaledToFit()
+                    }
+                    .buttonStyle(.plain)
+                    .pointerStyle(.link)
+                    .accessibilityLabel("Buy me a coffee")
+                    .help("The driver is free. Opens the author's page for tips in the browser.")
                 }
             }
         }
