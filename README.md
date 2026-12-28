@@ -316,7 +316,8 @@ used by the build and has not been tested.
 `make install CONFIGURATION=AppStore` installs it. It differs in three things:
 
 - It is sandboxed, as the Mac App Store requires (`App/AppStore.entitlements`).
-- It has no link to Buy Me a Coffee. The sidebar instead offers tips as in-app purchases, with
+- It has no link to Buy Me a Coffee, and its pictures (`App/Direct.xcassets`) are left out of
+  the bundle. The sidebar instead offers tips as in-app purchases, with
   the names and prices the App Store gives for the products `<bundle ID>.tip.small`,
   `<bundle ID>.tip.medium` and `<bundle ID>.tip.large`. Until these exist in App Store Connect
   the sidebar shows nothing there.
@@ -426,9 +427,9 @@ Xcode. Every build treats warnings as errors and runs the Clang static analyzer.
 The driver is free. If it is useful to you, you can
 [buy me a coffee](https://buymeacoffee.com/shibaev):
 
-<a href="https://buymeacoffee.com/shibaev"><img src="App/Assets.xcassets/BuyMeACoffee.imageset/buymeacoffee.png" alt="QR code of buymeacoffee.com/shibaev" width="160"></a>
+<a href="https://buymeacoffee.com/shibaev"><img src="App/Direct.xcassets/BuyMeACoffee.imageset/buymeacoffee.png" alt="QR code of buymeacoffee.com/shibaev" width="160"></a>
 
-<a href="https://buymeacoffee.com/shibaev"><img src="App/Assets.xcassets/BuyMeACoffeeButton.imageset/button.png" alt="Buy me a coffee" width="160"></a>
+<a href="https://buymeacoffee.com/shibaev"><img src="App/Direct.xcassets/BuyMeACoffeeButton.imageset/button.png" alt="Buy me a coffee" width="160"></a>
 
 The app's sidebar has the same link and QR code, and the code can be closed there; the Mac App
 Store variant has tips as in-app purchases instead.

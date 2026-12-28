@@ -11,8 +11,8 @@ let icon = ZStack {
     RoundedRectangle(cornerRadius: 185, style: .continuous)
         .fill(
             LinearGradient(
-                // Light, so that the dark controller and its violet strips both stand out.
-                colors: [Color(red: 0.98, green: 0.98, blue: 0.99), Color(red: 0.85, green: 0.85, blue: 0.89)],
+                // Nearly white, so that the dark controller and its violet lights both stand out.
+                colors: [.white, Color(red: 0.94, green: 0.94, blue: 0.95)],
                 startPoint: .top, endPoint: .bottom)
         )
         .frame(width: 824, height: 824)
@@ -23,6 +23,8 @@ let icon = ZStack {
         .fixedSize(horizontal: false, vertical: true)
         .frame(height: width * 320 / 440, alignment: .top)
         .clipped()
+        // The grips are the heavy part of the drawing: lifted, it looks centered.
+        .offset(y: -22)
 }
 .frame(width: 1024, height: 1024)
 .environment(\.colorScheme, .dark)

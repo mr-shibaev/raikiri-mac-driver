@@ -96,6 +96,8 @@ sign: project
 install:
 	rm -rf /Applications/$(APP_NAME)
 	ditto $(APP) /Applications/$(APP_NAME)
+	# ditto keeps the build's dates, and macOS goes on showing the icon it cached for them.
+	touch /Applications/$(APP_NAME)
 
 clean:
 	rm -rf build Raikiri.xcodeproj

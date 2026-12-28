@@ -87,3 +87,5 @@ targets:
           CODE_SIGN_ENTITLEMENTS: App/AppStore.entitlements
           # The code under `#if APPSTORE`.
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: APPSTORE
+          # The pictures of the link for tips, which only the other variant shows.
+          EXCLUDED_SOURCE_FILE_NAMES: Direct.xcassets
