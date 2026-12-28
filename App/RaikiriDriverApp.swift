@@ -156,6 +156,8 @@ struct RaikiriDriverApp: App {
     private let installer = Installer()
     private let link = ControllerLink()
     @State private var pane = "Controller"
+    /// The pane of the menu the pointer is over.
+    @State private var pointed: String?
 
     // The command runs from here, not from the window's onAppear: onAppear did not fire when
     // the app was started from a script.
@@ -203,7 +205,7 @@ struct RaikiriDriverApp: App {
                     Spacer().frame(height: 18)
                     let panes = [
                         ("Controller", "gamecontroller"), ("Lighting", "sun.max"), ("Power", "battery.75percent"),
-                        ("Calibration", "scope"), ("Driver", "cpu"),
+                        ("Calibration", "scope"), ("Driver", "cpu"), ("Diagnostics", "stethoscope"),
                     ]
                     ForEach(panes, id: \.0) { name, icon in
                         Button {
@@ -222,13 +224,16 @@ struct RaikiriDriverApp: App {
                             .padding(.vertical, 8)
                             .padding(.horizontal, 10)
                             .background {
-                                if pane == name {
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.raised)
+                                if pane == name || pointed == name {
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(Theme.raised.opacity(pane == name ? 1 : 0.5))
                                 }
                             }
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .pointerStyle(.link)
+                        .onHover { inside in pointed = inside ? name : pointed == name ? nil : pointed }
                         .padding(.horizontal, -10)
                         .accessibilityAddTraits(pane == name ? .isSelected : [])
                     }
@@ -356,6 +361,8 @@ struct RaikiriDriverApp: App {
                         PowerView(link: link)
                     } else if pane == "Calibration" {
                         CalibrationView(link: link)
+                    } else if pane == "Diagnostics" {
+                        DiagnosticsView(link: link, installer: installer)
                     } else {
                         ControllerView(link: link)
                     }

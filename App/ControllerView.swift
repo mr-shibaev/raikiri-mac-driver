@@ -133,6 +133,7 @@ struct ControllerView: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .modifier(Lifted())
                         .accessibilityLabel("Invert \(name)")
                         .accessibilityAddTraits(curve[keyPath: axis] ? .isSelected : [])
                     }

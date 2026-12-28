@@ -194,6 +194,7 @@ struct LightingView: View {
                         .overlay { Circle().strokeBorder(.white, lineWidth: chosen ? 2 : 0) }
                 }
                 .buttonStyle(.plain)
+                .modifier(Lifted())
                 .accessibilityLabel(name)
                 .accessibilityAddTraits(chosen ? .isSelected : [])
             }

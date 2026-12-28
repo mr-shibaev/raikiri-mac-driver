@@ -1,0 +1,42 @@
+name: Something does not work
+description: The driver or the app does not do what it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Fill in the three fields below and press the green button at the bottom. Plain words are
+        enough, in any language. A report with nothing around it cannot be acted on, so say what
+        goes wrong.
+
+        This driver is unofficial and not affiliated with ASUS, Microsoft or Apple.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What does not work
+      description: >-
+        What you did, what you expected, and what happened instead. For example: "In Lies of P the
+        right trigger does nothing, the other buttons work."
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: How the controller is connected
+      options:
+        - 2.4 GHz receiver
+        - USB cable
+        - Bluetooth (not supported, see the README)
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report from the app
+      description: >-
+        If the app's button Create an issue on GitHub brought you here, the report is already
+        copied: click into this field and press Command-V. Otherwise open Diagnostics in
+        RaikiriDriver.app, press Generate report, then Copy, and paste it here.
+      render: text
+    validations:
+      required: true

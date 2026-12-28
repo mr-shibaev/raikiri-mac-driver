@@ -37,6 +37,7 @@ First release. What was checked on a real controller, and how, is in the README.
 - A Calibration pane in the app for the two triggers and the two sticks.
 - The controller's firmware version on the Controller pane, with a note when ASUS has a newer
   one. The app does not update the firmware.
+- A Diagnostics pane in the app: a report to copy into an issue, and forms for issues on GitHub.
 - A page in the app that says how to allow the driver and opens the right list in System
   Settings, shown while the driver's switch there is off.
 - A line in place of the settings while the receiver is not plugged in or the controller does

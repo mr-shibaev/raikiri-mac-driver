@@ -1,0 +1,9 @@
+name: An idea or a question
+description: Anything that is not a problem with the driver or the app
+body:
+  - type: textarea
+    id: text
+    attributes:
+      label: What is it about
+    validations:
+      required: true

@@ -161,6 +161,17 @@ update from macOS has been checked, and ASUS publishes its update tool for Windo
 the pane showed 3.26.03.22, the version Gear Link showed for the same controller, and offered
 3.32.03.27, the version in ASUS's list that day.
 
+The Diagnostics pane makes a report for an issue: the app's and macOS's versions, the driver's
+state, the controller's settings as last read, the last two hundred commands and answers on the
+settings channel, and the driver's lines in the system log of the last five minutes (what
+`log show` prints, see below). It names no person and no account, and it goes nowhere by itself:
+Copy puts it on the clipboard, and Create an issue on GitHub copies it and opens the form for a
+new issue, where it is pasted. Checked: the report was made on a Mac with the controller on and
+held all of these. In the driver's lines, `read failed` followed at once by `Stop` and `Start`
+is the driver being replaced or the receiver going away, not a fault: over fourteen hours of work
+on the app every one of 54 read failures was of that kind. Not checked: the button that opens the form, and an account that is not an
+administrator, for which `log` may refuse to show the log.
+
 Rear buttons set to a face button, a bumper or a stick click were pressed on the controller
 and arrived as that button.
 

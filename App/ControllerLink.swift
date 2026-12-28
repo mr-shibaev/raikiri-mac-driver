@@ -19,6 +19,9 @@ final class ControllerLink {
     /// What the controller last answered to a calibration's ask for raw readings: a trigger's
     /// travel, or a stick's x and y. Empty until the first answer; CalibrationView empties it.
     var raw: [Int] = []
+    /// The last commands sent (>) and answers received (<) with their time, the newest last,
+    /// for the Diagnostics pane's report.
+    @ObservationIgnored private(set) var traffic: [String] = []
 
     @ObservationIgnored private let manager = IOHIDManagerCreate(kCFAllocatorDefault, 0)
     @ObservationIgnored private var device: IOHIDDevice?
@@ -80,8 +83,22 @@ final class ControllerLink {
         }
     }
 
+    /// Puts a command or an answer into `traffic`, without its trailing zeros. A calibration's
+    /// asks for raw readings and their answers, twenty a second, are left out: they would push
+    /// everything else out of the two hundred lines kept.
+    private func note(_ mark: String, _ bytes: [UInt8]) {
+        guard ![ControllerSettings.rawTrigger, ControllerSettings.rawStick].contains(where: { bytes.starts(with: $0) })
+        else { return }
+        let used = bytes.prefix((bytes.lastIndex { $0 != 0 } ?? 0) + 1)
+        let time = Date.now.formatted(
+            Date.ISO8601FormatStyle(timeZone: .current).time(includingFractionalSeconds: true))
+        traffic = (traffic + ["\(time) \(mark) " + used.map { String(format: "%02x", $0) }.joined(separator: " ")])
+            .suffix(200)
+    }
+
     /// One answer of the controller. Apart from `init` only to keep that one short.
     private func receive(_ answer: [UInt8]) {
+        note("<", answer)
         let raw = [ControllerSettings.rawTrigger, ControllerSettings.rawStick].contains { answer.starts(with: $0) }
         if raw, answer.count >= 8 {
             self.raw = [Int(answer[4]) | Int(answer[5]) << 8, Int(answer[6]) | Int(answer[7]) << 8]
@@ -139,6 +156,7 @@ final class ControllerLink {
     /// asks for raw readings, which go out many times a second.
     func send(_ command: [UInt8]) {
         guard let device else { return }
+        note(">", command)
         let report = [0xb0] + command + [UInt8](repeating: 0, count: 63 - command.count)
         if IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, 0xb0, report, report.count) != kIOReturnSuccess {
             loaded = false

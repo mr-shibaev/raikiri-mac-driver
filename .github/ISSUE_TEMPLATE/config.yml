@@ -1,0 +1,2 @@
+# Every issue goes through one of the forms, so that none arrives as a bare log.
+blank_issues_enabled: false

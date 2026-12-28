@@ -100,6 +100,21 @@ struct Card<Content: View>: View {
 }
 
 /// A flat button in the app's colors; `lit` marks the chosen one of several, or the main action.
+/// Lifts a button while the pointer is over it: a shadow under it, a little more light on it,
+/// and the hand for a pointer. Every `PanelButton` has it; a plain button asks for it itself.
+struct Lifted: ViewModifier {
+    @Environment(\.isEnabled) private var enabled
+    @State private var pointed = false
+
+    func body(content: Content) -> some View {
+        content
+            .brightness(pointed && enabled ? 0.08 : 0)
+            .shadow(color: .black.opacity(pointed && enabled ? 0.6 : 0), radius: 6, y: 3)
+            .pointerStyle(enabled ? .link : .default)
+            .onHover { pointed = $0 }
+    }
+}
+
 struct PanelButton: ButtonStyle {
     var lit = false
     /// True for a button that sits beside a card's title and must not outweigh it.
@@ -119,6 +134,7 @@ struct PanelButton: ButtonStyle {
                     .strokeBorder(lit ? Theme.accent : .white.opacity(configuration.isPressed ? 0.3 : 0))
             }
             .contentShape(Rectangle())
+            .modifier(Lifted())
     }
 }
 
@@ -149,6 +165,7 @@ struct Tabs: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .modifier(Lifted())
                 .accessibilityAddTraits(selection == index ? .isSelected : [])
             }
         }
@@ -208,6 +225,8 @@ struct LevelSlider: View {
     @Binding var value: Int
     let range: ClosedRange<Int>
     let done: () -> Void
+    /// True while the pointer is over the track: the knob then has a glow around it.
+    @State private var pointed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -223,10 +242,14 @@ struct LevelSlider: View {
                     Capsule().fill(Theme.accent).frame(width: width * Double(value) / 100, height: 6)
                     Circle().fill(.white).frame(width: 16, height: 16)
                         .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
+                        .background {
+                            Circle().fill(Theme.accent.opacity(pointed ? 0.35 : 0)).frame(width: 28, height: 28)
+                        }
                         .offset(x: width * Double(value) / 100 - 8)
                 }
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
+                .onHover { pointed = $0 }
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { drag in
