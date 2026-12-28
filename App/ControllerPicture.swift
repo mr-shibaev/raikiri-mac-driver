@@ -60,6 +60,8 @@ struct ControllerPicture: View {
     /// The colors of the left strip, the right strip and the logo's dot; several colors of one
     /// light run along it. The app's own color unless the page is about the lights.
     var lights = [[Color]](repeating: [Theme.accent], count: 3)
+    /// The color of what is pressed or marked.
+    var mark = Theme.accent
     /// False for a picture that stays on its front, without the choice of a view under it.
     var turns = true
     /// What the rear buttons act as, by button code. The controller reports a rear button as the
@@ -95,8 +97,8 @@ struct ControllerPicture: View {
                 func light(_ shape: Path, _ lit: Double, in context: GraphicsContext) {
                     if lit > 0 {
                         var glow = context
-                        glow.addFilter(.shadow(color: Theme.accent.opacity(lit * 0.7), radius: 5))
-                        glow.fill(shape, with: .color(Theme.accent.opacity(lit)))
+                        glow.addFilter(.shadow(color: mark.opacity(lit * 0.7), radius: 5))
+                        glow.fill(shape, with: .color(mark.opacity(lit)))
                     }
                 }
                 // A light strip: a line with a soft glow around it.

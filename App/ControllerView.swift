@@ -51,7 +51,7 @@ struct ControllerView: View {
         return Card(title: side == 0 ? "Left trigger" : "Right trigger", fill: true) {
             HStack(spacing: 14) {
                 RangeDial(range: link.settings.triggers[side]) {
-                    (side == 0 ? $0.leftTrigger : $0.rightTrigger).value
+                    (side == 0 ? $0?.leftTrigger : $0?.rightTrigger)?.value ?? 0
                 }
                 .frame(width: 108, height: 76)
                 VStack(spacing: 10) {
@@ -86,7 +86,7 @@ struct ControllerView: View {
         HStack(spacing: 14) {
             // The dial fills up by how far the stick is from its middle, in any direction.
             RangeDial(range: min(curve.deadZone, curve.outerThreshold)...curve.outerThreshold) {
-                let pad = side == 0 ? $0.leftThumbstick : $0.rightThumbstick
+                guard let pad = side == 0 ? $0?.leftThumbstick : $0?.rightThumbstick else { return 0 }
                 return min(1, hypot(pad.xAxis.value, pad.yAxis.value))
             }
             .frame(width: 108, height: 76)
@@ -222,67 +222,58 @@ struct ControllerView: View {
 
     var body: some View {
         Page(title: "Controller") {
+            if link.loaded {
+                FirmwareNote(firmware: link.settings.firmware)
+            }
+        } content: {
             // Three rows of three. The cards of the first and the last row are as tall as the
             // tallest of their row; the middle row, with the picture and the sticks' charts,
             // takes the height that is left.
-            VStack(spacing: 12) {
-                if link.loaded {
+            if !link.loaded {
+                Waiting(receiver: link.deviceName != nil)
+            } else {
+                VStack(spacing: 12) {
                     HStack(spacing: 12) {
                         trigger(0)
                         rear("Front buttons", [5, 6])
                         trigger(1)
                     }
                     .fixedSize(horizontal: false, vertical: true)
-                }
-                HStack(spacing: 12) {
-                    if link.loaded {
+                    HStack(spacing: 12) {
                         stick(0)
-                    }
-                    ControllerPicture(
-                        marked: pointed, motors: pointedVibration != nil, motor: pointedMotor,
-                        markedStick: pointedStick, markedTrigger: pointedTrigger,
-                        // The lights are faint here: at full strength they compete with the part
-                        // the pointer marks.
-                        lights: [[Color]](repeating: [Theme.accent.opacity(0.3)], count: 3),
-                        rearButtons: link.settings.rearButtons
-                    )
-                    .frame(maxWidth: 520)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    if link.loaded {
+                        ControllerPicture(
+                            marked: pointed, motors: pointedVibration != nil, motor: pointedMotor,
+                            markedStick: pointedStick, markedTrigger: pointedTrigger,
+                            // The lights are faint here: at full strength they compete with the part
+                            // the pointer marks.
+                            lights: [[Color]](repeating: [Theme.accent.opacity(0.3)], count: 3),
+                            rearButtons: link.settings.rearButtons
+                        )
+                        .frame(maxWidth: 520)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                         stick(1)
                     }
-                }
-                if link.loaded {
                     HStack(spacing: 12) {
                         vibration(0)
                         rear("Back paddles", [2, 4, 1, 3])
                         vibration(1)
                     }
                     .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    Text(
-                        link.deviceName == nil
-                            ? "Plug in the 2.4 GHz receiver: settings are read and changed through it"
-                            : "Waiting for the controller to answer"
-                    )
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
                 }
-            }
-            .overlay(alignment: .topTrailing) {
-                // Not a card's reset: it stands apart from the cards, on the title's line, and
-                // says what it covers.
-                Button("Reset all settings") { resetting = true }
-                    .buttonStyle(PanelButton())
-                    .disabled(!link.loaded)
-                    .confirmationDialog("Reset all settings?", isPresented: $resetting) {
-                        Button("Reset all settings", role: .destructive) { link.write(link.settings.resetAll()) }
-                    } message: {
-                        Text(
-                            "Both triggers, every curve of both sticks, the rear buttons and vibration of "
-                                + "this profile go back to what the controller ships with. The lights stay.")
-                    }
-                    .alignmentGuide(.top) { $0[.bottom] + 16 }
+                .overlay(alignment: .topTrailing) {
+                    // Not a card's reset: it stands apart from the cards, on the title's line, and
+                    // says what it covers.
+                    Button("Reset all settings") { resetting = true }
+                        .buttonStyle(PanelButton())
+                        .confirmationDialog("Reset all settings?", isPresented: $resetting) {
+                            Button("Reset all settings", role: .destructive) { link.write(link.settings.resetAll()) }
+                        } message: {
+                            Text(
+                                "Both triggers, every curve of both sticks, the rear buttons and vibration of "
+                                    + "this profile go back to what the controller ships with. The lights stay.")
+                        }
+                        .alignmentGuide(.top) { $0[.bottom] + 16 }
+                }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in

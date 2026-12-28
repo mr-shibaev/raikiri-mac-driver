@@ -22,6 +22,7 @@ download: you build and sign it yourself.
 | USB cable (USB 0B05:1C91) | works |
 | Bluetooth | does not work, and this driver cannot help (see below) |
 | Rumble | works, left and right motors |
+| Headset jack, over the receiver | sound out works; the microphone is listed but not checked |
 
 Checked on a real controller, over the receiver and over the cable, in raw HID reports and in
 `GCController`:
@@ -38,6 +39,11 @@ Checked over the receiver only:
   held buttons are released and input comes back afterwards
 - the controller falling asleep by itself and being woken with a button
 - one real game: Lies of P, the native macOS build from Steam, in a short play session
+- the headset jack: the receiver is also a standard USB audio device, which macOS drives by
+  itself and this driver leaves alone. It shows up as a stereo output at 48 kHz and a mono input
+  at 16 kHz, both named ROG RAIKIRI II XBOX WIRELESS. Speech was heard in headphones plugged
+  into the controller. The microphone was not checked (the headphones at hand had none); it
+  should work, since macOS lists the input and ASUS names microphone input for the jack
 
 Checked over the cable only:
 
@@ -58,6 +64,13 @@ Also checked: uninstalling the driver and installing it again.
 The app shows the battery's charge and whether the charging cable is in, and asks for them
 again every five seconds while it is in front. Checked: the mark followed the cable as it was
 pulled out and plugged in. Not known: whether asking keeps the controller from falling asleep.
+
+Without the receiver, and while the controller does not answer, the Controller and Lighting
+panes show no settings, only a line in the middle that says what is missing. A controller
+that leaves an ask unanswered for five seconds counts as gone, and the app keeps asking until
+it is back. Checked: the app started with the controller off showed the line, and the settings
+came up once the controller was switched on; with a controller switched off while the app was
+open the line came up too, and the settings were back after it was switched on again.
 
 The app's Controller pane reads the controller's own settings over the receiver (battery,
 trigger ranges, vibration strength, what the rear buttons act as, stick curves) and shows them
@@ -84,7 +97,7 @@ the one chosen. Not checked: whether the controller comes back on the chosen pro
 is switched off.
 
 Every card has its own Reset, and "Reset all settings" above them covers all of it, but not
-the lights, after a yes. The controller has no reset command: a reset writes the values ASUS Gear
+the lights and the power settings, after a yes. The controller has no reset command: a reset writes the values ASUS Gear
 Link's Reset buttons were seen to write (triggers 10 to 90%, the curves with a 5% dead zone,
 the four back paddles off and the two front buttons as stick clicks, every motor at 80%).
 Checked: a motor moved to 60% read 80% again after its card's Reset, and a back paddle set to
@@ -101,8 +114,52 @@ rainbow's speed and direction, of the comet's random colors, and of one strip's 
 color, a second program asked the controller for its lights and got what was chosen, and that
 profile's lights were then put back and read the same as before. Not checked: what the lights
 themselves show (nobody looked at the controller), the color picked in the system's color
-panel, the battery mode, and a reset, which the pane does not have: Gear Link's own writes one
-look whatever the profile, and the profiles ship with different ones.
+panel, and the battery mode.
+
+The pane's Reset puts all three lights back to the look the chosen profile ships with: each of
+the five has its own, and the reset writes what ASUS Gear Link's Reset was seen to write on
+that profile (rainbow, red, breathing magenta, color cycle, reactive green, all at half
+brightness). Checked on Profile 2: lights changed to breathing read static red again after the
+Reset. Not checked: the other four profiles.
+
+A switch beside the pane's title turns all three lights off and on. The controller keeps nothing of a
+light that is off, so the app remembers what the lights were and writes that back; after the
+app was quit in between, they come back white. Checked: with the switch off a second program
+read all three lights as off, and with it on again it read them exactly as before.
+
+The app's Power pane shows the battery and sets two things the controller keeps for all of its
+profiles at once: at what charge the lights start to blink (never, or 10 to 50%) and after how
+long an idle controller goes to sleep (1, 2, 3, 5 or 10 minutes, or never). The choices are
+those of ASUS Gear Link, and each has its own Reset: 20% and 3 minutes, as Gear Link's. Checked:
+after choosing 3 minutes and 30%, and after the alert's Reset, a second program asked the
+controller and got what was chosen; the old values were then put back and read the same as
+before. Not checked: that the lights do blink and the controller does fall asleep at what is
+set, and the sleep time's Reset. The controller reports no power draw, only the charge.
+
+The app's Calibration pane teaches the controller where a trigger or a stick rests and how far
+it goes, with the commands ASUS Gear Link's calibration was seen to send. A trigger: let it go,
+then press it all the way down and hold it. A stick, in Gear Link's two steps: let it go, push it right,
+down, left and up and hold it each way, then roll it around its edge three times. The app writes
+the trigger's two raw readings, or the stick's middle and its reach (the shorter side of each
+axis, on both sides); that takes the place of the calibration the controller had, and the only
+way back is to calibrate again. Cancel, or B on the controller, goes back to the menu with
+nothing written. Checked: the pane shows a stick's raw readings and finds its rest, Cancel
+leaves calibration with nothing written, and a right stick calibration (then still without the
+first step) ran to its end on the controller, after which the triggers and both sticks were
+seen to answer in the app; a left stick calibration in both steps ran to its end and wrote a
+middle of 2031, 2110 and a reach of 1649 and 1531, where Gear Link had written 2066, 2106 and
+1589 and 1533 for the same stick; a right stick calibration in both steps wrote a middle of
+2069, 2050 and a reach of 1673 and 1530; a right trigger calibration ran to its end and wrote 2770 at
+rest and 1 all the way down, where Gear Link had written 2772 and 0; B on the controller goes
+back to the menu. Not checked: any numbers of how a part behaves before and after.
+
+The Controller pane shows the controller's firmware next to its title. To say whether ASUS has a
+newer one, the app asks gearlink.asus.com once each time the pane opens, for the list that Gear
+Link's own Firmware Update page reads; nothing about the Mac or the controller is sent. A newer
+version shows as a button, and the button only warns: the app never updates the firmware, no
+update from macOS has been checked, and ASUS publishes its update tool for Windows only. Checked:
+the pane showed 3.26.03.22, the version Gear Link showed for the same controller, and offered
+3.32.03.27, the version in ASUS's list that day.
 
 Rear buttons set to a face button, a bumper or a stick click were pressed on the controller
 and arrived as that button.
@@ -214,7 +271,12 @@ System Integrity Protection stays on. Nothing here needs SIP or AMFI switched of
    ```
 
 5. The first time, allow the driver in System Settings > General > Login Items & Extensions >
-   Driver Extensions.
+   Driver Extensions. While the driver's switch there is off, the app shows a page with these
+   steps and a button that opens that list, in place of its panes; the page closes by itself
+   once the switch is on. The app looks at the switch on its start and each time it comes to
+   the front. Checked: with the switch turned off the page came up, also after a restart of
+   the app, its button opened the list, and the page closed after the switch was turned on.
+   Not checked: a first install on a Mac that never had the driver.
 
 6. Plug in the receiver and switch the controller to 2.4 GHz mode, or connect the controller
    with a cable and switch it to wired mode.

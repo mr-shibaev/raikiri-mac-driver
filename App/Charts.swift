@@ -9,8 +9,11 @@ import SwiftUI
 /// the dial. The dial also fills up as far as the trigger is pressed or the stick is moved.
 struct RangeDial: View {
     let range: ClosedRange<Int>
-    /// How far the trigger or the stick is from its rest, 0...1.
-    let live: (GCExtendedGamepad) -> Float
+    /// How far the trigger or the stick is from its rest, 0...1. The gamepad is nil while the
+    /// driver's controller is not there.
+    let live: (GCExtendedGamepad?) -> Float
+    /// The color of the range and of what fills the dial.
+    var color = Theme.accent
 
     var body: some View {
         VStack(spacing: 2) {
@@ -30,7 +33,7 @@ struct RangeDial: View {
         // What the controller reports, 0...100: nothing up to the range's start, everything from
         // its end on.
         _ = LiveInput.shared.changes
-        let pressed = Double(GCController.controllers().first?.extendedGamepad.map(live) ?? 0) * 100
+        let pressed = Double(live(GCController.controllers().first?.extendedGamepad)) * 100
         return Canvas { context, size in
             let thick = size.width / 11
             func arc(_ from: Double, _ end: Double) -> Path {
@@ -48,11 +51,11 @@ struct RangeDial: View {
                 let end = min(part + 9.3, Double(range.upperBound))
                 if from < end {
                     // The range is faint, so that what fills the dial stands out.
-                    context.stroke(arc(from, end), with: .color(Theme.accent.opacity(0.35)), lineWidth: thick)
+                    context.stroke(arc(from, end), with: .color(color.opacity(0.35)), lineWidth: thick)
                 }
                 if part + 0.7 < pressed {
                     context.stroke(
-                        arc(part + 0.7, min(part + 9.3, pressed)), with: .color(Theme.accent), lineWidth: thick)
+                        arc(part + 0.7, min(part + 9.3, pressed)), with: .color(color), lineWidth: thick)
                 }
             }
         }

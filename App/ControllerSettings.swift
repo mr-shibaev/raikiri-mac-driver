@@ -63,9 +63,14 @@ struct ControllerSettings {
     /// The controller keeps five sets of the settings below and uses one of them: 0...4.
     static let profileNames = ["Profile 1", "Profile 2", "Profile 3", "Profile 4", "Profile 5"]
     var profile: Int?
+    /// The controller's firmware, as Gear Link writes it: 3.26.03.22. Empty until it is read.
+    var firmware = ""
     var battery: Int?
     /// The charging cable is in. The controller says so at a full battery too.
     var charging = false
+    /// An idle controller goes to sleep after this long, by code: see `sleepTimes`. Like the
+    /// alert below it is the controller's own, the same in every profile.
+    var sleep: Int?
     /// The lights blink when the battery falls to this.
     var lowBatteryAlert: Int?
     /// Where each trigger's travel starts and ends, in percent: left, then right.
@@ -108,10 +113,14 @@ struct ControllerSettings {
         let data = answer.dropFirst(4).map(Int.init)
         switch (answer[1], answer[2]) {
         case (0x00, 0x00):
-            // The rest of this answer is about the controller itself and is not decoded.
+            // The firmware's version is four bytes, the last number first, each read as hex:
+            // 22 03 26 03 is the 3.26.03.22 that Gear Link's Firmware Update page shows. The
+            // rest of this answer is about the controller itself and is not decoded.
             profile = data[6]
+            firmware = String(format: "%x.%02x.%02x.%02x", data[10], data[9], data[8], data[7])
         case (0x04, 0x00):
             battery = data[0]
+            sleep = data[1]
             lowBatteryAlert = data[2]
             charging = data[5] == 1
         case (0x01, 0x01):
@@ -190,6 +199,62 @@ extension ControllerSettings {
             + [light.reversed ? 1 : 0, light.random ? 1 : 0, UInt8(light.speed)]
     }
 
+    /// The choices Gear Link offers for the sleep time, by code, and for the low-battery alert,
+    /// in percent: 0 is never.
+    static let sleepTimes: [(code: Int, name: String)] = [
+        (0, "1 min"), (1, "2 min"), (2, "3 min"), (3, "5 min"), (4, "10 min"), (0xff, "Never"),
+    ]
+    static let alerts = [0, 10, 20, 30, 40, 50]
+
+    /// The sleep time and the low-battery alert go out together.
+    static func setPower(sleep: Int, alert: Int) -> [UInt8] {
+        [0x51, 0x05, 0, 0, UInt8(sleep), UInt8(alert)]
+    }
+
+    // Calibration, in the commands Gear Link's Calibration page was seen to send. A part is put
+    // into calibration, asked for its raw readings while the hand moves it, told what was
+    // found, and taken out of calibration again.
+
+    /// Trigger 0 is the left one, 1 the right.
+    static func calibrateTrigger(_ trigger: Int, start: Bool) -> [UInt8] {
+        [0x51, 0x0b, start ? 0x01 : 0x02, 0, UInt8(trigger)]
+    }
+
+    /// The ask for the raw reading of the trigger in calibration; the answer starts the same.
+    static let rawTrigger: [UInt8] = [0x51, 0x0b, 0x03]
+
+    /// The raw readings of the trigger in calibration when it is let go and when it is all the
+    /// way down.
+    static func setTriggerTravel(rest: Int, pressed: Int) -> [UInt8] {
+        [0x51, 0x0b, 0x04, 0] + word(rest) + word(pressed)
+    }
+
+    /// Stick 0 is the left one, 1 the right.
+    static func calibrateStick(_ stick: Int, start: Bool) -> [UInt8] {
+        [0x51, 0x0a, start ? 0x00 : 0x01, 0, UInt8(stick)]
+    }
+
+    /// The ask for the raw x and y of the stick in calibration; the answer starts the same.
+    static let rawStick: [UInt8] = [0x51, 0x0a, 0x02]
+
+    /// Where the stick in calibration rests and how far it goes from there along x and y, in
+    /// raw readings: first the four ends (the high ones of x and y, then the low ones), then the
+    /// middle. The high ends are right and down on the left stick, left and up on the right
+    /// one. Gear Link sends the ends as far from the middle on both sides of an
+    /// axis, and so does this.
+    static func setStickReach(center: [Int], reach: [Int]) -> [[UInt8]] {
+        [
+            [0x51, 0x0a, 0x03, 0] + word(center[0] + reach[0]) + word(center[1] + reach[1])
+                + word(center[0] - reach[0]) + word(center[1] - reach[1]),
+            [0x51, 0x0a, 0x04, 0] + word(center[0]) + word(center[1]),
+        ]
+    }
+
+    /// A raw reading as the controller takes it: two bytes, the low one first.
+    private static func word(_ value: Int) -> [UInt8] {
+        [UInt8(value & 0xff), UInt8(value >> 8 & 0xff)]
+    }
+
     /// Rear button M1...M6 acts as the button with this code; the "Disabled" code is its own kind.
     static func setRearButton(_ button: Int, code: UInt8) -> [UInt8] {
         [0x51, 0, 0, 0, UInt8(0x0f + button), 0x02, code, code == 0xff ? 0x01 : 0x02]
@@ -207,6 +272,16 @@ extension ControllerSettings {
         [(29, 5), (52, 15), (72, 30), (86, 60)], [(24, 20), (43, 40), (62, 60), (81, 80)],
         [(24, 20), (43, 40), (62, 60), (81, 80)],
     ].map { StickCurve(deadZone: 5, points: $0, outerThreshold: 100) }
+
+    /// The look Gear Link's Lighting Reset writes to all three lights, by profile: each profile
+    /// ships with its own. Rainbow, red, breathing magenta, color cycle, reactive green.
+    static let factoryLights = [
+        Light(effect: 3), Light(effect: 0, green: 0, blue: 0), Light(effect: 1, green: 0),
+        Light(effect: 2, red: 0, green: 0), Light(effect: 4, red: 0, blue: 0),
+    ]
+    /// What Gear Link's Power Reset writes: sleep after 3 minutes, alert at 20%.
+    static let factorySleep = 2
+    static let factoryAlert = 20
 
     mutating func resetTrigger(_ trigger: Int) -> [[UInt8]] {
         triggers[trigger] = 10...90

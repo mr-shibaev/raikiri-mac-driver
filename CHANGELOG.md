@@ -30,8 +30,19 @@ First release. What was checked on a real controller, and how, is in the README.
 - A list of the controller's five profiles in the app's sidebar, to switch between them.
 - A Lighting pane in the app for the controller's three lights, all at once or one by one:
   effect, color, brightness, speed, direction. Its drawing of the controller shows the lights
-  as they are set.
-- A link to the author's Buy Me a Coffee page with its QR code in the app's sidebar.
+  as they are set. A switch turns the lights off and on, and a reset puts back the look the
+  chosen profile ships with.
+- A Power pane in the app: the battery, at what charge the lights warn of a low one, and after
+  how long an idle controller goes to sleep.
+- A Calibration pane in the app for the two triggers and the two sticks.
+- The controller's firmware version on the Controller pane, with a note when ASUS has a newer
+  one. The app does not update the firmware.
+- A page in the app that says how to allow the driver and opens the right list in System
+  Settings, shown while the driver's switch there is off.
+- A line in place of the settings while the receiver is not plugged in or the controller does
+  not answer.
+- Links to the author's Buy Me a Coffee page, with its QR code, in the app's sidebar and to
+  the GitHub repository on the Driver pane.
 - Other controllers that speak the same protocol can be added as entries in `Driver/Info.plist`.
 
 ### Measured

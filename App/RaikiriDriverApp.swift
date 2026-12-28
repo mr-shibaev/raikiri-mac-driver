@@ -26,7 +26,10 @@ final class Installer: NSObject, @MainActor OSSystemExtensionRequestDelegate {
     /// macOS has this app's version of the driver.
     private(set) var installed = false
     private var replaced = false
+    /// The last question about what is installed that may install the driver.
     private var check: OSSystemExtensionRequest?
+    /// The last request to install or remove the driver.
+    private var acting: OSSystemExtensionRequest?
     /// The driver inside this app.
     private let bundled = Bundle(
         url: Bundle.main.bundleURL.appending(path: "Contents/Library/SystemExtensions/\(driverID).dext"))
@@ -44,26 +47,44 @@ final class Installer: NSObject, @MainActor OSSystemExtensionRequestDelegate {
 
     /// Installs the driver when macOS has none or has another version than the one inside this
     /// app: on the first start and after an update. Not after the user removed it here.
-    func installIfNeeded() {
+    /// Without `install` it only looks whether the driver's switch in System Settings is on:
+    /// the switch can be turned off and on at any time.
+    func installIfNeeded(install: Bool = true) {
         let request = OSSystemExtensionRequest.propertiesRequest(forExtensionWithIdentifier: driverID, queue: .main)
         request.delegate = self
-        check = request
+        if install {
+            check = request
+        }
         OSSystemExtensionManager.shared.submitRequest(request)
     }
 
     func request(_ request: OSSystemExtensionRequest, foundProperties properties: [OSSystemExtensionProperties]) {
         let version = bundled?.infoDictionary?["CFBundleVersion"] as? String
-        if properties.contains(where: { $0.isEnabled && !$0.isUninstalling && $0.bundleVersion == version }) {
+        let mine = properties.filter { !$0.isUninstalling && $0.bundleVersion == version }
+        if mine.contains(where: \.isEnabled) {
             installed = true
+            waiting = false
             report("Installed")
+        } else if !mine.isEmpty {
+            // macOS has this version, but its switch in System Settings is off or was never
+            // turned on. An activation request finishes as done then and changes nothing, so
+            // the only way to learn that the switch went on is to ask again.
+            installed = true
+            waiting = true
+            report("Waiting for approval: System Settings > General > Login Items & Extensions > Driver Extensions")
+            Task {
+                try? await Task.sleep(for: .seconds(2))
+                installIfNeeded(install: false)
+            }
         } else if UserDefaults.standard.bool(forKey: "removed") {
             report("Not installed")
-        } else {
+        } else if request === check {
             activate()
         }
     }
 
     private func submit(_ request: OSSystemExtensionRequest) {
+        acting = request
         request.delegate = self
         report("Request sent")
         OSSystemExtensionManager.shared.submitRequest(request)
@@ -98,7 +119,7 @@ final class Installer: NSObject, @MainActor OSSystemExtensionRequestDelegate {
 
     func request(_ request: OSSystemExtensionRequest, didFinishWithResult result: OSSystemExtensionRequest.Result) {
         // The question about what is installed is answered in foundProperties.
-        guard request !== check else { return }
+        guard request === acting else { return }
         waiting = false
         // Which of the two it was: `activate` and `deactivate` note it down.
         installed = !UserDefaults.standard.bool(forKey: "removed")
@@ -117,6 +138,10 @@ final class Installer: NSObject, @MainActor OSSystemExtensionRequestDelegate {
             }
         }
         finish(text, failed: false)
+        // "Done" does not say that the driver's switch is on: look.
+        if installed, result == .completed {
+            installIfNeeded(install: false)
+        }
     }
 
     func request(_ request: OSSystemExtensionRequest, didFailWithError error: Error) {
@@ -163,24 +188,7 @@ struct RaikiriDriverApp: App {
                     .foregroundStyle(.secondary)
                     .accessibilityElement(children: .combine)
                     if link.loaded, let battery = link.settings.battery {
-                        HStack(spacing: 8) {
-                            // Ten parts of 10% each: a part is lit as soon as the charge reaches
-                            // into it. Green as a battery is, red when it is about to run out.
-                            let charge = battery > 20 ? Color(red: 0.42, green: 0.78, blue: 0.5) : Color.red
-                            HStack(spacing: 2) {
-                                ForEach(0..<10, id: \.self) { part in
-                                    RoundedRectangle(cornerRadius: 2).fill(battery > part * 10 ? charge : Theme.raised)
-                                }
-                            }
-                            .frame(height: 10)
-                            if link.settings.charging {
-                                Image(systemName: "bolt.fill").font(.caption).foregroundStyle(charge)
-                            }
-                            Text("\(battery)%").font(.callout.weight(.medium)).monospacedDigit()
-                        }
-                        .padding(.top, 6)
-                        .accessibilityElement()
-                        .accessibilityLabel("Battery \(battery) percent\(link.settings.charging ? ", charging" : "")")
+                        BatteryBar(battery: battery, charging: link.settings.charging).padding(.top, 6)
                     }
                     if link.loaded, let active = link.settings.profile,
                         ControllerSettings.profileNames.indices.contains(active)
@@ -194,7 +202,8 @@ struct RaikiriDriverApp: App {
                     }
                     Spacer().frame(height: 18)
                     let panes = [
-                        ("Controller", "gamecontroller"), ("Lighting", "sun.max"), ("Driver", "cpu"),
+                        ("Controller", "gamecontroller"), ("Lighting", "sun.max"), ("Power", "battery.75percent"),
+                        ("Calibration", "scope"), ("Driver", "cpu"),
                     ]
                     ForEach(panes, id: \.0) { name, icon in
                         Button {
@@ -255,7 +264,49 @@ struct RaikiriDriverApp: App {
                 .frame(width: 210)
                 .background(Theme.well)
                 Group {
-                    if pane == "Driver" {
+                    if installer.waiting {
+                        // Nothing works until the driver is allowed, so every pane gives way to
+                        // where and how to allow it. It goes away once macOS reports the driver in.
+                        Page(title: "Allow the driver") {
+                            VStack(alignment: .leading, spacing: 14) {
+                                Text(
+                                    "macOS runs a new driver only after you allow it. "
+                                        + "Until then games do not see the controller."
+                                )
+                                .foregroundStyle(.secondary)
+                                let steps = [
+                                    "Press the button below. System Settings opens at General > "
+                                        + "Login Items & Extensions > Driver Extensions.",
+                                    "Turn on the switch next to RaikiriDriver.app.",
+                                    "If macOS asks, confirm with your password or Touch ID, then press Done.",
+                                ]
+                                ForEach(steps.indices, id: \.self) { step in
+                                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                        Text("\(step + 1)").fontWeight(.semibold).monospacedDigit().foregroundStyle(
+                                            Theme.accent)
+                                        Text(steps[step])
+                                    }
+                                }
+                                // The address System Settings gives its list of driver extensions.
+                                if let list = URL(
+                                    string: "x-apple.systempreferences:com.apple.ExtensionsPreferences"
+                                        + "?extensionPointIdentifier="
+                                        + "com.apple.system_extension.driver_extension.extension-point"
+                                ) {
+                                    Link("Open System Settings", destination: list)
+                                        .buttonStyle(PanelButton(lit: true))
+                                        .pointerStyle(.link)
+                                        .padding(.top, 6)
+                                }
+                                Text("This page closes by itself once the driver is allowed.")
+                                    .font(.callout)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .font(.title3)
+                            .frame(maxWidth: 560, alignment: .leading)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                    } else if pane == "Driver" {
                         Page(title: "Driver") {
                             VStack(spacing: 12) {
                                 let info = Bundle.main.infoDictionary
@@ -269,6 +320,19 @@ struct RaikiriDriverApp: App {
                                             + "Not affiliated with ASUS, Microsoft or Apple."
                                     )
                                     .foregroundStyle(.secondary)
+                                    // GitHub's own mark, from github.githubassets.com/favicons.
+                                    if let page = URL(string: "https://github.com/mr-shibaev/raikiri-mac-driver") {
+                                        Link(destination: page) {
+                                            Label {
+                                                Text("GitHub")
+                                            } icon: {
+                                                Image("GitHubMark").resizable().frame(width: 16, height: 16)
+                                            }
+                                        }
+                                        .buttonStyle(PanelButton())
+                                        .pointerStyle(.link)
+                                        .help("The driver's source code and its issues")
+                                    }
                                 }
                                 // The app installs and updates the driver by itself, so there is
                                 // one button: the way back from where the driver is now.
@@ -283,9 +347,15 @@ struct RaikiriDriverApp: App {
                                     }
                                 }
                             }
+                            // As wide as the Power pane's cards.
+                            .frame(maxWidth: 720)
                         }
                     } else if pane == "Lighting" {
                         LightingView(link: link)
+                    } else if pane == "Power" {
+                        PowerView(link: link)
+                    } else if pane == "Calibration" {
+                        CalibrationView(link: link)
                     } else {
                         ControllerView(link: link)
                     }
@@ -297,11 +367,9 @@ struct RaikiriDriverApp: App {
             // The smallest window in which the picture between the side cards is still about
             // 400 wide and the three rows of the Controller pane fit without scrolling.
             .frame(minWidth: 1380, minHeight: 780)
-            // Nothing works until the driver is allowed, so the pane that says where comes up.
-            .onChange(of: installer.waiting) {
-                if installer.waiting {
-                    pane = "Driver"
-                }
+            // The driver's switch may have been turned off while the app was in the back.
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                installer.installIfNeeded(install: false)
             }
         }
         .windowStyle(.hiddenTitleBar)

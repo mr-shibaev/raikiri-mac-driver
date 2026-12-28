@@ -12,6 +12,8 @@ enum Theme {
     static let line = Color.white.opacity(0.1)
     /// A calm violet: the full brightness of the strips tires the eyes on a dark page.
     static let accent = Color(red: 0.6, green: 0.49, blue: 0.86)
+    /// What is well or done: a charged battery, a finished step.
+    static let good = Color(red: 0.42, green: 0.78, blue: 0.5)
     /// How wide the cards on the left and on the right of the controller's picture are.
     static let sideWidth = 350.0
 }
@@ -19,15 +21,26 @@ enum Theme {
 /// A page of the app: its title over its content. It is not wider or taller than reads well and
 /// sits in the middle of the window, so the title and the content are in the same place on
 /// every page.
-struct Page<Content: View>: View {
+struct Page<Accessory: View, Content: View>: View {
     let title: String
-    @ViewBuilder let content: Content
+    /// What stands on the title's line, right after it.
+    let accessory: Accessory
+    let content: Content
+
+    init(title: String, @ViewBuilder accessory: () -> Accessory, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.accessory = accessory()
+        self.content = content()
+    }
 
     var body: some View {
         GeometryReader { window in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text(title).font(.title.weight(.semibold)).fontWidth(.expanded)
+                    HStack(spacing: 16) {
+                        Text(title).font(.title.weight(.semibold)).fontWidth(.expanded)
+                        accessory
+                    }
                     content.frame(maxWidth: .infinity, maxHeight: 880, alignment: .topLeading)
                 }
                 .frame(maxWidth: 1360)
@@ -36,6 +49,35 @@ struct Page<Content: View>: View {
                 .frame(minHeight: max(window.size.height, 660))
             }
         }
+    }
+}
+
+extension Page where Accessory == EmptyView {
+    init(title: String, @ViewBuilder content: () -> Content) {
+        self.init(title: title, accessory: { EmptyView() }, content: content)
+    }
+}
+
+/// Stands in the middle of a pane in place of its settings while there is no controller to
+/// read them from. `receiver` says whether at least the receiver is plugged in.
+struct Waiting: View {
+    let receiver: Bool
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "gamecontroller").font(.system(size: 48)).foregroundStyle(.tertiary)
+            Text(receiver ? "Waiting for the controller" : "Plug in the 2.4 GHz receiver")
+                .font(.title2.weight(.semibold))
+                .padding(.top, 6)
+            Text(
+                receiver
+                    ? "Turn the controller on with its switch at 2.4 GHz. Its settings show up as soon as it answers."
+                    : "The controller's settings are read and changed through it."
+            )
+            .foregroundStyle(.secondary)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

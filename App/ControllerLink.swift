@@ -16,10 +16,15 @@ final class ControllerLink {
     /// True once the controller has answered every request: the receiver stays plugged in while
     /// the controller is off.
     private(set) var loaded = false
+    /// What the controller last answered to a calibration's ask for raw readings: a trigger's
+    /// travel, or a stick's x and y. Empty until the first answer; CalibrationView empties it.
+    var raw: [Int] = []
 
     @ObservationIgnored private let manager = IOHIDManagerCreate(kCFAllocatorDefault, 0)
     @ObservationIgnored private var device: IOHIDDevice?
     @ObservationIgnored private var pending: ArraySlice<[UInt8]> = []
+    /// No answer has come since the timer's last tick or since the last `write`.
+    @ObservationIgnored private var silent = false
 
     init() {
         // The link lives as long as the app, so the callbacks can hold it unretained. They run on
@@ -44,8 +49,10 @@ final class ControllerLink {
                 MainActor.assumeIsolated {
                     link.device = nil
                     link.deviceName = nil
+                    // The settings stay as they were: the cards go away on `loaded`, but their
+                    // sliders are asked for a value once more before that, and emptied settings
+                    // crashed there. The next connection reads every one of them again.
                     link.loaded = false
-                    link.settings = ControllerSettings()
                     // A change that did not go out is dropped, not kept for the next connection.
                     link.pending = []
                 }
@@ -57,30 +64,49 @@ final class ControllerLink {
                 // The first byte is the report ID, the answer follows it.
                 let answer = Array(UnsafeBufferPointer(start: report, count: length).dropFirst())
                 let link = Unmanaged<ControllerLink>.fromOpaque(context!).takeUnretainedValue()
-                MainActor.assumeIsolated {
-                    // Another program (Gear Link in a browser) can be asking too, and its answers
-                    // arrive here as well: only the answer to our own request moves the queue on.
-                    guard link.settings.apply(answer), let request = link.pending.first, answer.starts(with: request)
-                    else { return }
-                    link.pending.removeFirst()
-                    link.loaded = link.loaded || link.pending.isEmpty
-                    link.sendNext()
-                }
+                MainActor.assumeIsolated { link.receive(answer) }
             }, context)
         IOHIDManagerScheduleWithRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
         IOHIDManagerOpen(manager, 0)
         // The charge and the charging cable change by themselves, so the power page is asked for
-        // again every few seconds while the app is in front and nothing else is going out.
+        // again every few seconds while the app is in front and nothing else is going out. The
+        // same tick notices a controller that stopped answering, turned off or out of reach: its
+        // settings go off the screen and everything is asked for again until it is back.
         // ponytail: whether asking keeps the controller from falling asleep is not known; stop
-        // while it is idle if it turns out to.
-        let power = ControllerSettings.requests[0]
+        // while it is idle if it turns out to. One lost answer already counts as gone, and the
+        // next tick brings the settings back; wait for two if the screen is ever seen to blink.
         Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in
-            MainActor.assumeIsolated {
-                guard NSApp.isActive, self.loaded, self.pending.allSatisfy({ $0 == power }) else { return }
-                self.pending = [power]
-                self.sendNext()
-            }
+            MainActor.assumeIsolated { self.tick() }
         }
+    }
+
+    /// One answer of the controller. Apart from `init` only to keep that one short.
+    private func receive(_ answer: [UInt8]) {
+        let raw = [ControllerSettings.rawTrigger, ControllerSettings.rawStick].contains { answer.starts(with: $0) }
+        if raw, answer.count >= 8 {
+            self.raw = [Int(answer[4]) | Int(answer[5]) << 8, Int(answer[6]) | Int(answer[7]) << 8]
+            return
+        }
+        // Another program (Gear Link in a browser) can be asking too, and its answers arrive
+        // here as well: only the answer to our own request moves the queue on.
+        guard settings.apply(answer), let request = pending.first, answer.starts(with: request) else { return }
+        silent = false
+        pending.removeFirst()
+        loaded = loaded || pending.isEmpty
+        sendNext()
+    }
+
+    /// The timer's tick, see `init`. Apart from it only to keep `init` short.
+    private func tick() {
+        guard NSApp.isActive, device != nil else { return }
+        if pending.isEmpty {
+            pending = [ControllerSettings.requests[0]]
+            sendNext()
+        } else if silent {
+            loaded = false
+            refresh()
+        }
+        silent = true
     }
 
     /// Asks for every setting again, one request at a time: the next one goes out when the
@@ -98,9 +124,8 @@ final class ControllerLink {
     /// Sends changes to the controller, has it save them, sends `after` and reads everything
     /// back. With no changes there is no save: `after` alone goes out, or nothing, a plain refresh.
     func write(_ changes: [[UInt8]], after: [[UInt8]] = []) {
-        // ponytail: no timeout and no polling, so a controller that turns off keeps its last
-        // values on screen until the next refresh. Poll once it is known that asking does not
-        // keep the controller awake.
+        // A new ask gets a full tick of the timer to be answered.
+        silent = false
         // Changes still waiting to go out stay in the queue; requests are simply asked again.
         let unsent = pending.prefix { $0.first != 0x12 }
         let saved = (changes.isEmpty ? [] : changes + [ControllerSettings.save]) + after
@@ -110,12 +135,19 @@ final class ControllerLink {
         }
     }
 
-    private func sendNext() {
-        guard let device, let request = pending.first else { return }
-        let report = [0xb0] + request + [UInt8](repeating: 0, count: 63 - request.count)
+    /// Sends one command right now, past the queue: a calibration's start, its stop and its
+    /// asks for raw readings, which go out many times a second.
+    func send(_ command: [UInt8]) {
+        guard let device else { return }
+        let report = [0xb0] + command + [UInt8](repeating: 0, count: 63 - command.count)
         if IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, 0xb0, report, report.count) != kIOReturnSuccess {
             loaded = false
         }
+    }
+
+    private func sendNext() {
+        guard let request = pending.first else { return }
+        send(request)
         if request.first != 0x12 {
             // ponytail: a change is not waited on, the next thing goes out 300 ms later. Wait for the
             // controller's echo of the change if that ever proves too short.

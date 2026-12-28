@@ -9,6 +9,11 @@ struct LightingView: View {
     @State private var zone = 0
     /// Sends a color picked in the system's color panel once the picking pauses.
     @State private var sending: Task<Void, Never>?
+    /// What each profile's lights were when the switch turned them off, to put back: the
+    /// controller keeps nothing of a light that is off.
+    /// ponytail: gone when the app quits, as on the maker's page; the lights then come back as
+    /// a new `Light()`. Keep it in the defaults if that is ever missed.
+    private static var before: [Int?: [Int: Light]] = [:]
 
     /// The colors a light shows on the picture. Effects are not played: a light that changes
     /// its color shows all of its colors along itself.
@@ -71,18 +76,66 @@ struct LightingView: View {
 
     var body: some View {
         let light = link.settings.lights[max(zone, 1)] ?? Light()
+        let on = link.settings.lights.values.contains { $0.effect != 0xf0 }
         Page(title: "Lighting") {
-            VStack(alignment: .leading, spacing: 16) {
-                Tabs(names: ["All"] + ControllerSettings.zoneNames, selection: $zone)
-                if !link.loaded {
-                    Text(
-                        link.deviceName == nil
-                            ? "Plug in the 2.4 GHz receiver: the lights are set through it"
-                            : "Waiting for the controller to answer"
-                    )
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                } else {
+            if link.loaded {
+                Toggle(
+                    on ? "On" : "Off",
+                    isOn: Binding(
+                        get: { on },
+                        set: { turnOn in
+                            sending?.cancel()
+                            let profile = link.settings.profile
+                            if !turnOn {
+                                Self.before[profile] = link.settings.lights
+                            }
+                            // Written the way the lights were last set, as one or one by one
+                            // with the last of them last: the controller keeps which.
+                            let last = link.settings.lightZone ?? 0
+                            var changes: [[UInt8]] = []
+                            for one in last == 0 ? [0] : [1, 2, 3].filter({ $0 != last }) + [last] {
+                                let light =
+                                    turnOn
+                                    ? Self.before[profile]?[max(one, 1)] ?? Light()
+                                    : Light(effect: 0xf0, brightness: 0, red: 0, green: 0, blue: 0, speed: 0x5a)
+                                for each in one == 0 ? [1, 2, 3] : [one] {
+                                    link.settings.lights[each] = light
+                                }
+                                changes.append(ControllerSettings.setLight(zone: one, light))
+                            }
+                            link.write(changes)
+                        })
+                )
+                .toggleStyle(.switch)
+                .tint(Theme.accent)
+                .font(.body.weight(.medium))
+                .accessibilityLabel("Lights")
+            }
+        } content: {
+            if !link.loaded {
+                Waiting(receiver: link.deviceName != nil)
+            } else {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack {
+                        Tabs(names: ["All"] + ControllerSettings.zoneNames, selection: $zone)
+                        Spacer()
+                        Button("Reset") {
+                            // Every profile ships with its own look, set as one.
+                            guard let profile = link.settings.profile,
+                                ControllerSettings.factoryLights.indices.contains(profile)
+                            else { return }
+                            sending?.cancel()
+                            let light = ControllerSettings.factoryLights[profile]
+                            for one in 1...3 {
+                                link.settings.lights[one] = light
+                            }
+                            link.settings.lightZone = 0
+                            link.write([ControllerSettings.setLight(zone: 0, light)])
+                        }
+                        .buttonStyle(PanelButton(small: true))
+                        .help("Puts the lights back to what this profile ships with")
+                        .accessibilityLabel("Reset the lights")
+                    }
                     HStack(alignment: .top, spacing: 12) {
                         Card(title: "Effect") {
                             // One light alone takes only the first four, as on the maker's page.
@@ -97,6 +150,8 @@ struct LightingView: View {
                             }
                         }
                         .frame(width: Theme.sideWidth)
+                        .disabled(!on)
+                        .opacity(on ? 1 : 0.4)
                         ControllerPicture(
                             lights: (1...3).map { glow(link.settings.lights[$0]) }, turns: false,
                             rearButtons: link.settings.rearButtons
@@ -107,6 +162,8 @@ struct LightingView: View {
                             look(light)
                         }
                         .frame(width: Theme.sideWidth)
+                        .disabled(!on)
+                        .opacity(on ? 1 : 0.4)
                     }
                 }
             }
