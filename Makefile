@@ -10,8 +10,10 @@
 VERSION_EPOCH = 1798329600
 BUILD_NUMBER := $(shell s=$$(( $$(date +%s) - $(VERSION_EPOCH) )); echo $$(( s / 10000 )).$$(( s / 100 % 100 )).$$(( s % 100 )))
 APP_NAME = RaikiriDriver.app
-APP = build/Release/$(APP_NAME)
-XCODEBUILD = xcodebuild -project Raikiri.xcodeproj -scheme RaikiriDriverApp -configuration Release \
+# Release, or AppStore for the Mac App Store's variant (see project.yml): `make sign CONFIGURATION=AppStore`.
+CONFIGURATION ?= Release
+APP = build/$(CONFIGURATION)/$(APP_NAME)
+XCODEBUILD = xcodebuild -project Raikiri.xcodeproj -scheme RaikiriDriverApp -configuration $(CONFIGURATION) \
 	-destination platform=macOS,arch=$(shell uname -m) \
 	SYMROOT=$(CURDIR)/build CURRENT_PROJECT_VERSION=$(BUILD_NUMBER)
 

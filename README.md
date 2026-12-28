@@ -11,6 +11,14 @@ driver reads it and publishes a HID gamepad that macOS and the GameController fr
 > driver. The product name stays "ROG Raikiri II". This project is not affiliated with, endorsed
 > by or supported by ASUS, Microsoft or Apple.
 
+The app that installs the driver also changes the controller's own settings:
+
+![The app's Controller pane: the settings in cards around a drawing of the controller](Screenshots/controller.png)
+
+| Lighting | Power | Calibration |
+| --- | --- | --- |
+| ![The Lighting pane](Screenshots/lighting.png) | ![The Power pane](Screenshots/power.png) | ![The Calibration pane](Screenshots/calibration.png) |
+
 ## Status
 
 Version 1.0.0; changes are listed in [CHANGELOG.md](CHANGELOG.md). There is no ready-made
@@ -298,8 +306,28 @@ without a click. Not checked: the very first start on a Mac that has never had t
 
 A development build runs only on Macs registered in your developer account. Giving a build to
 other people needs a distribution entitlement for ASUS's USB vendor ID, which Apple grants on
-request. This project does not have one. `Driver/Driver.distribution.entitlements` is the
-entitlements file for that case; it is not used by the build and has not been tested.
+request. This project asked for it on 2026-12-28 and does not have it yet.
+`Driver/Driver.distribution.entitlements` is the entitlements file for that case; it is not
+used by the build and has not been tested.
+
+### The Mac App Store variant
+
+`make sign CONFIGURATION=AppStore` builds the same app for the Mac App Store, then
+`make install CONFIGURATION=AppStore` installs it. It differs in three things:
+
+- It is sandboxed, as the Mac App Store requires (`App/AppStore.entitlements`).
+- It has no link to Buy Me a Coffee. The sidebar instead offers tips as in-app purchases, with
+  the names and prices the App Store gives for the products `<bundle ID>.tip.small`,
+  `<bundle ID>.tip.medium` and `<bundle ID>.tip.large`. Until these exist in App Store Connect
+  the sidebar shows nothing there.
+- The Diagnostics report has no driver log, because `log` refuses a sandboxed app; the report
+  gives the command to run in Terminal instead.
+
+Checked on a development build of this variant: the driver was installed and replaced the
+running one, the controller was reconnected, the settings were read, the firmware list was
+fetched, and the only thing the sandbox refused was `log`. Not checked: the tips, since no
+product exists yet, and anything about sending the app to the App Store, which also needs the
+distribution entitlement above.
 
 ## Uninstall
 
@@ -397,7 +425,7 @@ Xcode. Every build treats warnings as errors and runs the Clang static analyzer.
 
 The driver is free. If it is useful to you, you can
 [buy me a coffee](https://buymeacoffee.com/shibaev). The app's sidebar has the same link and
-its QR code.
+its QR code; the Mac App Store variant has tips as in-app purchases instead.
 
 ## License
 

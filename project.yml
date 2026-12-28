@@ -14,6 +14,12 @@ fileGroups:
   - .clang-tidy
   - .swift-format
   - .swiftlint.yml
+# AppStore is Release for the Mac App Store: the app is sandboxed and takes tips as in-app
+# purchases instead of linking to a page. See the app target's settings.
+configs:
+  Debug: debug
+  Release: release
+  AppStore: release
 settings:
   base:
     MARKETING_VERSION: "1.0.0"
@@ -76,3 +82,8 @@ targets:
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
         SWIFT_VERSION: "6.0"
         SWIFT_OBJC_BRIDGING_HEADER: App/USBReenumerate.h
+      configs:
+        AppStore:
+          CODE_SIGN_ENTITLEMENTS: App/AppStore.entitlements
+          # The code under `#if APPSTORE`.
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: APPSTORE

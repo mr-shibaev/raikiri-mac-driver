@@ -18,3 +18,4 @@ jobs:
       - run: brew install xcodegen
       # Any reverse-DNS prefix does for a build that is not signed.
       - run: make build BUNDLE_ID_PREFIX=com.example.raikiri
+      - run: make build BUNDLE_ID_PREFIX=com.example.raikiri CONFIGURATION=AppStore

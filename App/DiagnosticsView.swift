@@ -20,21 +20,30 @@ struct DiagnosticsView: View {
         let info = Bundle.main.infoDictionary
         var settings = ""
         dump(link.settings, to: &settings)
-        // The same lines the README has one read by hand. `log` may refuse an account that is
-        // not an administrator; what it says instead goes into the report as it is.
-        let log = await Task.detached {
-            let process = Process()
-            let pipe = Pipe()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/log")
-            process.arguments = [
-                "show", "--last", "5m", "--style", "compact", "--predicate", "eventMessage CONTAINS \"Raikiri: \"",
+        #if APPSTORE
+            // `log` refuses a sandboxed app ("Cannot run while sandboxed"), so the report asks
+            // for the lines instead.
+            let log = [
+                "Not in a report from the App Store build. Run this in Terminal and add what it prints:",
+                "log show --last 5m --predicate 'eventMessage CONTAINS \"Raikiri: \"'",
             ]
-            process.standardOutput = pipe
-            process.standardError = pipe
-            guard (try? process.run()) != nil else { return ["log did not start"] }
-            let text = String(bytes: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-            return text.split(separator: "\n").suffix(150).map(String.init)
-        }.value
+        #else
+            // The same lines the README has one read by hand. `log` may refuse an account that is
+            // not an administrator; what it says instead goes into the report as it is.
+            let log = await Task.detached {
+                let process = Process()
+                let pipe = Pipe()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/log")
+                process.arguments = [
+                    "show", "--last", "5m", "--style", "compact", "--predicate", "eventMessage CONTAINS \"Raikiri: \"",
+                ]
+                process.standardOutput = pipe
+                process.standardError = pipe
+                guard (try? process.run()) != nil else { return ["log did not start"] }
+                let text = String(bytes: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+                return text.split(separator: "\n").suffix(150).map(String.init)
+            }.value
+        #endif
         let controllers = GCController.controllers().map { "\($0.vendorName ?? "unnamed") (\($0.productCategory))" }
         report =
             ([
