@@ -59,23 +59,23 @@ The app shows the battery's charge and whether the charging cable is in, and ask
 again every five seconds while it is in front. Checked: the mark followed the cable as it was
 pulled out and plugged in. Not known: whether asking keeps the controller from falling asleep.
 
-The app's overview reads the controller's own settings over the receiver (battery, trigger
-ranges, vibration strength, what the rear buttons act as, stick curves) and shows them
-read-only. Checked: the values match what ASUS Gear Link shows for the same controller, and
-the overview's drawing of the controller lights up what is pressed. The drawing has three
+The app's Controller pane reads the controller's own settings over the receiver (battery,
+trigger ranges, vibration strength, what the rear buttons act as, stick curves) and shows them
+in cards around a drawing of the controller. Checked: the values match what ASUS Gear Link
+shows for the same controller, and the drawing lights up what is pressed. The drawing has three
 views, front, back and top; the back is drawn as if seen through the controller, so the left
 hand's buttons stay on the left, and the top is drawn the way the player sees it when tipping
-the far edge up: triggers at the top, the face below. Pointing at a rear button in the overview's
-cards turns the drawing to the side that button is on and marks it; on the vibration tab the
-drawing marks the motor whose strength is being changed. Pointing at a trigger's, a stick's or
-a motor's card marks that part the same way, a trigger from the top; this was built and not
-yet looked at on screen.
+the far edge up: triggers at the top, the face below. Pointing at a rear button in the pane's
+cards turns the drawing to the side that button is on and marks it. Pointing at a trigger's
+card, a stick's card or a motor's slider marks that part the same way, a trigger from the top;
+seen on screen for a stick only.
 
-The app's Settings pane changes those settings and saves them in the controller: trigger
-ranges, the stick's response curve with its dead zone, outer threshold and inverted axes, what
-the rear buttons M1...M6 act as, and the strength of the four motors. Checked for one change
-of each kind: after the change a second program asked the controller for its settings and got
-the new value, and the old value after the change was undone.
+The same cards change those settings and save them in the controller: trigger ranges, the
+stick's response curve with its dead zone, outer threshold and inverted axes, what the rear
+buttons M1...M6 act as, and the strength of the four motors. Checked for one change of each
+kind, when these controls were on a pane of their own: after the change a second program
+asked the controller for its settings and got the new value, and the old value after the
+change was undone. Checked again in the cards for a rear button only.
 
 The controller keeps five profiles, each a full set of these settings, and uses one of them.
 The sidebar's Profile list switches between them. Checked: after choosing Profile 2, and after
@@ -83,12 +83,12 @@ choosing Profile 1 again, a second program asked the controller which profile it
 the one chosen. Not checked: whether the controller comes back on the chosen profile after it
 is switched off.
 
-Every card in Settings has its own Reset, and "Reset all settings" above them covers all of
-it after a yes. The controller has no reset command: a reset writes the values ASUS Gear
+Every card has its own Reset, and "Reset all settings" above them covers all of it, but not
+the lights, after a yes. The controller has no reset command: a reset writes the values ASUS Gear
 Link's Reset buttons were seen to write (triggers 10 to 90%, the curves with a 5% dead zone,
 the four back paddles off and the two front buttons as stick clicks, every motor at 80%).
-Checked: a motor moved to 60% read 80% again after its card's Reset. Not checked: the other
-resets, the reset of everything, and the right stick's curves, which are taken to be the left
+Checked: a motor moved to 60% read 80% again after its card's Reset, and a back paddle set to
+Y read disabled again after its card's. Not checked: the other resets, the reset of everything, and the right stick's curves, which are taken to be the left
 stick's.
 
 The app's Lighting pane sets the controller's three lights, a strip along each grip and the
@@ -296,7 +296,7 @@ With `--times` every button line carries its wall-clock time, to compare with an
   compile. `settings_test.swift` checks the settings parsing against answers captured from a
   real controller.
 - `App/` - the app, Swift 6 and SwiftUI. It activates and deactivates the driver extension
-  embedded in it, shows an overview of the controller and changes its settings. They go over
+  embedded in it, shows the controller's settings and changes them. They go over
   a vendor HID interface of the receiver that the driver does not touch; ASUS does not document
   it, the format is in `App/ControllerSettings.swift`.
 - `Tools/probe/` - `raikiri-probe`.

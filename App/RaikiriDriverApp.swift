@@ -130,8 +130,7 @@ final class Installer: NSObject, @MainActor OSSystemExtensionRequestDelegate {
 struct RaikiriDriverApp: App {
     private let installer = Installer()
     private let link = ControllerLink()
-    @State private var pane = "Device Information"
-    @State private var choosingProfile = false
+    @State private var pane = "Controller"
 
     // The command runs from here, not from the window's onAppear: onAppear did not fire when
     // the app was started from a script.
@@ -187,42 +186,15 @@ struct RaikiriDriverApp: App {
                         ControllerSettings.profileNames.indices.contains(active)
                     {
                         Text("Profile").font(.callout).foregroundStyle(.secondary).padding(.top, 14)
-                        Button {
-                            choosingProfile = true
-                        } label: {
-                            HStack {
-                                Text(ControllerSettings.profileNames[active])
-                                Spacer()
-                                Image(systemName: "chevron.down").font(.caption).foregroundStyle(.secondary)
-                                    .accessibilityHidden(true)
-                            }
-                        }
-                        .buttonStyle(PanelButton())
+                        Dropdown(
+                            title: ControllerSettings.profileNames[active], names: ControllerSettings.profileNames,
+                            chosen: active
+                        ) { link.selectProfile($0) }
                         .accessibilityLabel("Profile: \(ControllerSettings.profileNames[active])")
-                        .popover(isPresented: $choosingProfile, arrowEdge: .bottom) {
-                            VStack(spacing: 8) {
-                                ForEach(ControllerSettings.profileNames.indices, id: \.self) { index in
-                                    Button {
-                                        link.selectProfile(index)
-                                        choosingProfile = false
-                                    } label: {
-                                        Text(ControllerSettings.profileNames[index])
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                    }
-                                    .buttonStyle(PanelButton(lit: index == active))
-                                    .accessibilityAddTraits(index == active ? .isSelected : [])
-                                }
-                            }
-                            .frame(width: 154)
-                            .padding(12)
-                            .background(Theme.background)
-                            .environment(\.colorScheme, .dark)
-                        }
                     }
                     Spacer().frame(height: 18)
                     let panes = [
-                        ("Device Information", "square.grid.2x2"), ("Settings", "slider.horizontal.3"),
-                        ("Lighting", "sun.max"), ("Driver", "cpu"),
+                        ("Controller", "gamecontroller"), ("Lighting", "sun.max"), ("Driver", "cpu"),
                     ]
                     ForEach(panes, id: \.0) { name, icon in
                         Button {
@@ -231,7 +203,10 @@ struct RaikiriDriverApp: App {
                             Label {
                                 Text(name)
                             } icon: {
+                                // The symbols differ in width: each sits in the middle of the same
+                                // space, so that the names after them start on one line.
                                 Image(systemName: icon).foregroundStyle(pane == name ? Theme.accent : .secondary)
+                                    .frame(width: 24)
                             }
                             .foregroundStyle(pane == name ? .primary : .secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -287,12 +262,10 @@ struct RaikiriDriverApp: App {
                                 }
                             }
                         }
-                    } else if pane == "Settings" {
-                        SettingsView(link: link)
                     } else if pane == "Lighting" {
                         LightingView(link: link)
                     } else {
-                        OverviewView(link: link)
+                        ControllerView(link: link)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -300,7 +273,7 @@ struct RaikiriDriverApp: App {
             }
             .preferredColorScheme(.dark)
             // The smallest window in which the picture between the side cards is still about
-            // 400 wide and the three rows of Device Information fit without scrolling.
+            // 400 wide and the three rows of the Controller pane fit without scrolling.
             .frame(minWidth: 1380, minHeight: 780)
             // Nothing works until the driver is allowed, so the pane that says where comes up.
             .onChange(of: installer.waiting) {

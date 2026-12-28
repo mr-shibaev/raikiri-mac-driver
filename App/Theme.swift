@@ -28,7 +28,7 @@ struct Page<Content: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(title).font(.title.weight(.semibold)).fontWidth(.expanded)
-                    content.frame(maxWidth: .infinity, maxHeight: 800, alignment: .topLeading)
+                    content.frame(maxWidth: .infinity, maxHeight: 880, alignment: .topLeading)
                 }
                 .frame(maxWidth: 1360)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -113,6 +113,49 @@ struct Tabs: View {
         .padding(3)
         .background(Theme.well, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .animation(.snappy(duration: 0.2), value: selection)
+    }
+}
+
+/// A button that shows the chosen one of several and drops down the list of them, in `columns`
+/// columns.
+struct Dropdown: View {
+    /// What the button says: the chosen one's name.
+    let title: String
+    let names: [String]
+    let chosen: Int?
+    var columns = 1
+    let choose: (Int) -> Void
+    @State private var open = false
+
+    var body: some View {
+        Button {
+            open = true
+        } label: {
+            HStack {
+                Text(title).lineLimit(1)
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.down").font(.caption).foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .buttonStyle(PanelButton(lit: open))
+        .popover(isPresented: $open, arrowEdge: .bottom) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(130), spacing: 8), count: columns), spacing: 8) {
+                ForEach(names.indices, id: \.self) { index in
+                    Button {
+                        choose(index)
+                        open = false
+                    } label: {
+                        Text(names[index]).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(PanelButton(lit: index == chosen))
+                    .accessibilityAddTraits(index == chosen ? .isSelected : [])
+                }
+            }
+            .padding(12)
+            .background(Theme.background)
+            .environment(\.colorScheme, .dark)
+        }
     }
 }
 

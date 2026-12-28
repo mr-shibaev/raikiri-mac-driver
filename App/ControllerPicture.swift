@@ -378,6 +378,6 @@ extension ControllerPicture {
         if let marked {
             return marked < 5 ? 1 : 0
         }
-        return markedTrigger != nil ? 2 : markedStick != nil || motor != nil ? 0 : nil
+        return markedTrigger != nil ? 2 : markedStick != nil || motors ? 0 : nil
     }
 }

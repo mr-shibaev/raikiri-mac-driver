@@ -18,15 +18,15 @@ First release. What was checked on a real controller, and how, is in the README.
   or the Mac sleeps.
 - An app that installs the driver on its first start, updates it when the app is updated,
   removes it on request, and reconnects the controller after an update.
-- An overview in the app of the controller's own settings, read over the 2.4 GHz receiver:
-  battery, trigger ranges, vibration strength, rear buttons and stick curves, with a live
-  drawing of the controller from the front, the back and the top that marks the rear button
-  pointed at and the motor being changed.
+- A Controller pane in the app with the controller's own settings, read over the
+  2.4 GHz receiver: battery, trigger ranges, vibration strength, rear buttons and stick curves,
+  around a live drawing of the controller from the front, the back and the top that marks the
+  part whose card is pointed at.
 - The battery's charge in the app, with a mark while the charging cable is in.
-- A Settings pane in the app that changes them and saves them in the controller: trigger
-  ranges, stick curve with dead zone, outer threshold and inverted axes, rear buttons, motor
-  strength. Dials that fill up as a trigger is pressed or a stick is moved, a reset on every
-  card and a reset of everything.
+- The same cards change the settings and save them in the controller: trigger ranges, stick
+  curve with dead zone, outer threshold and inverted axes, rear buttons, motor strength. Dials
+  that fill up as a trigger is pressed or a stick is moved, a reset on every card and a reset
+  of everything.
 - A list of the controller's five profiles in the app's sidebar, to switch between them.
 - A Lighting pane in the app for the controller's three lights, all at once or one by one:
   effect, color, brightness, speed, direction. Its drawing of the controller shows the lights

@@ -53,7 +53,7 @@ struct ControllerSettings {
     /// In the order the controller numbers its motors.
     static let motorNames = ["Bottom left", "Bottom right", "Top left", "Top right"]
 
-    /// Everything the overview shows, in the order to ask for it.
+    /// Everything the app shows, in the order to ask for it.
     static let requests: [[UInt8]] =
         [
             [0x12, 0x04, 0x00], [0x12, 0x00, 0x00], [0x12, 0x01, 0x01], [0x12, 0x02, 0x00], [0x12, 0x01, 0x00],
