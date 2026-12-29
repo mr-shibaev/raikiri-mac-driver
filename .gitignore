@@ -8,3 +8,8 @@ local.mk
 compile_commands.json
 # clangd's index
 .cache/
+# Claude Code's folder: the project's skills are kept, also where a global ignore file leaves
+# the whole folder out; its other files are each machine's own.
+!.claude/
+.claude/*
+!.claude/skills/
