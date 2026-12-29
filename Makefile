@@ -17,7 +17,7 @@ XCODEBUILD = xcodebuild -project Raikiri.xcodeproj -scheme RaikiriDriverApp -con
 	-destination platform=macOS,arch=$(shell uname -m) \
 	SYMROOT=$(CURDIR)/build CURRENT_PROJECT_VERSION=$(BUILD_NUMBER)
 
-.PHONY: test lint format compdb probe icon project build sign install clean
+.PHONY: test lint format compdb probe icon project build sign install clean github-runner-start github-runner-stop
 
 # compile_commands.json for CLion, clangd and clang-tidy: the compiler commands of a real build,
 # written out by clang itself, minus the flags only Apple's clang knows and the module flags
@@ -101,3 +101,14 @@ install:
 
 clean:
 	rm -rf build Raikiri.xcodeproj
+
+# The GitHub Actions runner that CI's jobs run on (see .github/workflows/ci.yml), installed as
+# a service of this user. While it is stopped the jobs wait in GitHub's queue; it starts again
+# by itself at the next login.
+RUNNER_DIR ?= $(HOME)/actions-runner
+
+github-runner-start:
+	cd $(RUNNER_DIR) && ./svc.sh start
+
+github-runner-stop:
+	cd $(RUNNER_DIR) && ./svc.sh stop

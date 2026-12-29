@@ -416,8 +416,8 @@ With `--times` every button line carries its wall-clock time, to compare with an
 - `Tools/probe/` - `raikiri-probe`.
 - `Tools/icon/` - draws the app's icon from the app's own picture of the controller;
   `make icon` writes it into `App/Assets.xcassets`.
-- `.github/workflows/ci.yml` - on every push GitHub runs `make test` and the unsigned
-  `make build`.
+- `.github/workflows/ci.yml` - on every push `make test` and the unsigned `make build` run on
+  a GitHub Actions runner on the author's Mac.
 - `project.yml` - the XcodeGen spec. The Xcode project is generated from it and is not committed.
 
 ## Development
@@ -430,6 +430,8 @@ With `--times` every button line carries its wall-clock time, to compare with an
 | `make format` | reformat C, C++ and Swift sources |
 | `make compdb` | write `compile_commands.json` for clangd, CLion and clang-tidy |
 | `make clean` | remove `build/` and the generated Xcode project |
+| `make github-runner-stop` | stop CI's runner on this Mac until the next login; jobs wait meanwhile |
+| `make github-runner-start` | start it again |
 
 `make lint` also needs `brew install llvm swiftlint`; clang-format and swift-format ship with
 Xcode. Every build treats warnings as errors and runs the Clang static analyzer.
