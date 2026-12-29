@@ -100,6 +100,29 @@
                     .pointerStyle(.link)
                     .accessibilityLabel("Buy me a coffee")
                     .help("The driver is free. Opens the author's page for tips in the browser.")
+                    // GitHub's own dark and its mark, in the shape of the button above: 736 by 200
+                    // with corners of 40, at the sidebar's width.
+                    if let repository = URL(string: "https://github.com/mr-shibaev/raikiri-mac-driver") {
+                        Link(destination: repository) {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(Color(red: 0.141, green: 0.161, blue: 0.184))
+                                .strokeBorder(.white.opacity(0.2))
+                                .aspectRatio(736.0 / 200, contentMode: .fit)
+                                .overlay {
+                                    Label {
+                                        Text("Star on GitHub")
+                                    } icon: {
+                                        Image("GitHubMark").resizable().frame(width: 20, height: 20)
+                                    }
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .modifier(Lifted())
+                        .padding(.top, -6)
+                        .help("Opens the driver's page on GitHub in the browser: the star is at its top.")
+                    }
                 }
             }
         }

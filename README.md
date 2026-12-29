@@ -21,7 +21,7 @@ The app that installs the driver also changes the controller's own settings:
 
 ## Status
 
-Version 1.0.1; changes are listed in [CHANGELOG.md](CHANGELOG.md). There is no ready-made
+Version 1.0.2; changes are listed in [CHANGELOG.md](CHANGELOG.md). There is no ready-made
 download: you build and sign it yourself.
 
 | What | State |
@@ -445,8 +445,9 @@ The driver is free. If it is useful to you, you can
 
 <a href="https://buymeacoffee.com/shibaev"><img src="App/Direct.xcassets/BuyMeACoffeeButton.imageset/button.png" alt="Buy me a coffee" width="160"></a>
 
-The app's sidebar has the same link and QR code, and the code can be closed there; the Mac App
-Store variant has tips as in-app purchases instead.
+The app's sidebar has the same link and QR code, and the code can be closed there; under them
+is a button that opens this page for a star. The Mac App Store variant has tips as in-app
+purchases instead of all three.
 
 ## License
 

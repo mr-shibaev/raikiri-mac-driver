@@ -3,6 +3,13 @@
 Versions follow [Semantic Versioning](https://semver.org). The version is `MARKETING_VERSION`
 in `project.yml`, and a release is the commit tagged `v<version>`.
 
+## 1.0.2 - 2026-12-29
+
+### Added
+
+- A "Star on GitHub" button in the sidebar, under the one for Buy Me a Coffee. It opens the
+  driver's page on GitHub.
+
 ## 1.0.1 - 2026-12-29
 
 ### Fixed

@@ -47,8 +47,8 @@ adds swift-format and SwiftLint, both strict. Read the `project` skill for the c
 
 - **The look is the project's own, dark and not the stock macOS one**, and it comes from
   `App/Theme.swift`. Surfaces, text and accents use `Theme` colours. A literal `Color` is only
-  a value that comes from the controller, such as a light's colour, or a part of the
-  controller's drawing. Surfaces are told apart by how light they are (`well`, `background`,
+  a value that comes from the controller, such as a light's colour, a part of the
+  controller's drawing, or someone else's own colour, such as GitHub's on its button. Surfaces are told apart by how light they are (`well`, `background`,
   `panel`, `raised`), not by outlines.
 - **Build from the shared pieces**: `Page` (a pane with its title), `Card`, `Waiting` (what a
   pane shows while the controller does not answer), `PanelButton`, `Tabs`, `Dropdown`,
