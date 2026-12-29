@@ -1,5 +1,6 @@
 // The controller's own settings, as it reports them on its settings channel: a vendor HID
-// interface of the 2.4 GHz receiver (usage page 0xFF03, report 0xB0, 63 bytes each way).
+// interface of the 2.4 GHz receiver and of the controller on a cable (usage page 0xFF03, report
+// 0xB0, 63 bytes each way).
 // The format was worked out by watching what ASUS Gear Link sends; ASUS does not document it.
 //
 // A request is 0x12, a group and an item. The answer repeats those three bytes, then a zero,
@@ -79,6 +80,9 @@ struct ControllerSettings {
     var vibration: [Int] = []
     /// What the rear buttons M1...M6 act as, by button code.
     var rearButtons: [Int: UInt8] = [:]
+    /// For the rear buttons set to `sensitivityCode`: the stick, 0 left or 1 right, and the curve
+    /// slot of it that the button changes that stick to.
+    var rearCurves: [Int: (stick: Int, slot: Int)] = [:]
     /// The five curve slots of each stick, by slot: left, then right.
     var curves: [[Int: StickCurve]] = [[:], [:]]
     /// The slot each stick uses: left, then right.
@@ -102,22 +106,32 @@ struct ControllerSettings {
         (0x03, "D-pad right"), (0x0e, "View"), (0x0d, "Menu"), (0xff, "Disabled"),
     ]
 
+    /// The code of a rear button that changes a stick's response curve instead of acting as a
+    /// button: Gear Link's "joystick sensitivity". The curve lasts while the button is held:
+    /// tried by hand, not measured by a program.
+    static let sensitivityCode: UInt8 = 0x0c
+
     /// The name of a rear button's code, where it is known.
     static func buttonName(_ code: UInt8) -> String {
         buttons.first { $0.code == code }?.name ?? String(format: "0x%02x", code)
     }
 
     /// Takes one answer from the controller. Returns false for anything it does not know.
-    mutating func apply(_ answer: [UInt8]) -> Bool {
+    /// `wired` says that the answer came over the cable, not through the receiver.
+    mutating func apply(_ answer: [UInt8], wired: Bool = false) -> Bool {
         guard answer.count >= 20, answer[0] == 0x12 else { return false }
         let data = answer.dropFirst(4).map(Int.init)
         switch (answer[1], answer[2]) {
         case (0x00, 0x00):
             // The firmware's version is four bytes, the last number first, each read as hex:
-            // 22 03 26 03 is the 3.26.03.22 that Gear Link's Firmware Update page shows. The
-            // rest of this answer is about the controller itself and is not decoded.
+            // 22 03 26 03 is the 3.26.03.22 that Gear Link's Firmware Update page shows. Through
+            // the receiver it comes after the profile, and the answer begins with another
+            // version, 00 09 00 03, most likely the receiver's own. On the cable the
+            // controller's version is what the answer begins with, and what comes after the
+            // profile there (00 22 03 00) is not known. The rest is not decoded.
             profile = data[6]
-            firmware = String(format: "%x.%02x.%02x.%02x", data[10], data[9], data[8], data[7])
+            let at = wired ? 0 : 7
+            firmware = String(format: "%x.%02x.%02x.%02x", data[at + 3], data[at + 2], data[at + 1], data[at])
         case (0x04, 0x00):
             battery = data[0]
             sleep = data[1]
@@ -128,13 +142,18 @@ struct ControllerSettings {
         case (0x02, 0x00):
             vibration = Array(data[0..<4])
         case (0x01, 0x00), (0x01, 0x0e):
-            // M1...M4 come in one answer, M5 and M6 in the other: four bytes a button, its code first.
-            // A profile nobody has changed has each back paddle as its own code, 0x10 for M1 and
-            // so on. The controller sends nothing for those and Gear Link shows them as disabled.
+            // M1...M4 come in one answer, M5 and M6 in the other: four bytes a button, its code
+            // first, then its kind and, for a button that changes a stick's curve, the stick and
+            // the curve slot. A profile nobody has changed has each back paddle as its own code,
+            // 0x10 for M1 and so on. The controller sends nothing for those and Gear Link shows
+            // them as disabled.
             let first = answer[2] == 0 ? 1 : 5
             for button in first...min(first + 3, 6) {
-                let code = answer[4 + ((button - first) * 4)]
+                let record = data[((button - first) * 4)...].prefix(4)
+                let code = UInt8(record[record.startIndex])
                 rearButtons[button] = code == 0x0f + button ? 0xff : code
+                let (stick, slot) = (record[record.startIndex + 2], record[record.startIndex + 3])
+                rearCurves[button] = code == Self.sensitivityCode && stick < 2 && slot < 5 ? (stick, slot) : nil
             }
         case (0x01, 0x0c), (0x01, 0x0d):
             selectedCurve[Int(answer[2]) - 0x0c] = data[0]
@@ -256,8 +275,10 @@ extension ControllerSettings {
     }
 
     /// Rear button M1...M6 acts as the button with this code; the "Disabled" code is its own kind.
-    static func setRearButton(_ button: Int, code: UInt8) -> [UInt8] {
+    /// With `sensitivityCode` it changes a stick, 0 left or 1 right, to one of its curve slots.
+    static func setRearButton(_ button: Int, code: UInt8, stick: Int = 0, slot: Int = 0) -> [UInt8] {
         [0x51, 0, 0, 0, UInt8(0x0f + button), 0x02, code, code == 0xff ? 0x01 : 0x02]
+            + (code == sensitivityCode ? [UInt8(stick), UInt8(slot)] : [])
     }
 }
 
@@ -298,6 +319,7 @@ extension ControllerSettings {
         buttons.map { button in
             let code: UInt8 = button == 5 ? 0x04 : button == 6 ? 0x05 : 0xff
             rearButtons[button] = code
+            rearCurves[button] = nil
             return Self.setRearButton(button, code: code)
         }
     }

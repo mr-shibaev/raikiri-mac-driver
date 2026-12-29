@@ -13,8 +13,8 @@ bundle:
   Wireless Controller, so games see a standard gamepad. It translates input reports one way and
   rumble the other way. Nothing else.
 - **The app** (`App/`, Swift 6, SwiftUI) installs the driver embedded in it and reads and
-  changes the controller's own settings. The settings go over a separate vendor HID interface of
-  the receiver that the driver does not touch.
+  changes the controller's own settings. The settings go over a separate vendor HID interface, of
+  the receiver or of the controller on a cable, that the driver does not touch.
 
 `README.md` is the documentation: status of every feature, measurements, build steps, known
 firmware bugs. Read the part that covers what you are about to change. `CHANGELOG.md` lists
@@ -30,10 +30,12 @@ releases.
 | `Driver/*.entitlements` | Development entitlements, and the untested distribution ones |
 | `App/RaikiriDriverApp.swift` | App entry, `Installer` (activates and removes the driver), sidebar, Driver pane, command-line `activate` / `deactivate` |
 | `App/ControllerSettings.swift` | The settings protocol: parsing answers and building commands. Foundation only |
-| `App/ControllerLink.swift` | Talks to the receiver: request queue, deadlines, noticing a sleeping controller |
+| `App/ControllerLink.swift` | Talks to the receiver or to the controller on its cable: request queue, deadlines, noticing a sleeping controller |
 | `App/LiveInput.swift` | Live input through GameController, for the controller's picture |
 | `App/ControllerView.swift`, `LightingView.swift`, `PowerView.swift`, `CalibrationView.swift`, `CalibrationSticks.swift`, `DiagnosticsView.swift` | The panes |
 | `App/Theme.swift` | The look: colours and the shared pieces `Page`, `Card`, `Waiting`, `Lifted`, `PanelButton`, `Tabs`, `Dropdown`, `LevelSlider` |
+| `App/DriverGate.swift` | The page every pane gives way to while the driver is not installed or not allowed |
+| `App/ControllerTies.swift` | The Controller pane's outline of the card under the pointer and the line from it to the part it sets |
 | `App/Charts.swift` | Dials and curves on the Controller pane's cards |
 | `App/ControllerOutline.swift`, `ControllerPicture.swift` | The drawing of the controller, traced from photos |
 | `App/FirmwareNote.swift` | Firmware version and whether ASUS has a newer one. Check only, the app never flashes |

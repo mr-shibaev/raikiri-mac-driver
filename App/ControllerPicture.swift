@@ -49,6 +49,8 @@ private func mirrored(_ shape: Path) -> Path {
 struct ControllerPicture: View {
     /// A rear button to mark, M1...M6: the picture turns to the side that button is on.
     var marked: Int?
+    /// Rear buttons to outline: the ones a card under the pointer sets.
+    var outlined: [Int] = []
     /// True to show the four vibration motors on the front.
     var motors = false
     /// The motor to mark, in the controller's order: bottom left, bottom right, top left, top right.
@@ -142,9 +144,10 @@ struct ControllerPicture: View {
                     ]
                     let pressed = rearButtons[button].flatMap { inputs[$0] }??.isPressed == true
                     draw(shape, lit: pressed ? 1 : marked == button ? 0.45 : 0)
+                    context.stroke(shape, with: .color(mark.opacity(outlined.contains(button) ? 1 : 0)), lineWidth: 1.5)
                     name(
                         ["R upper", "L upper", "R lower", "L lower", "L", "R"][button - 1], place,
-                        lit: marked == button)
+                        lit: marked == button || outlined.contains(button))
                 }
                 // A stick: a well, a ring in it, and a cap with a dish that follows the stick.
                 func stick(
@@ -158,9 +161,7 @@ struct ControllerPicture: View {
                     let capY = midY - Double(input?.yAxis.value ?? 0) * 8
                     let pressed = click?.isPressed == true
                     draw(circle(capX, capY, 26.5), lit: pressed ? 1 : 0, top: 0.32)
-                    if !pressed {
-                        context.fill(circle(capX, capY, 19), with: .color(tone(0.25)))
-                    }
+                    context.fill(circle(capX, capY, 19), with: .color(tone(0.25).opacity(pressed ? 0 : 1)))
                 }
                 let leftTrigger = Double(pad?.leftTrigger.value ?? 0)
                 let rightTrigger = Double(pad?.rightTrigger.value ?? 0)
@@ -346,7 +347,7 @@ struct ControllerPicture: View {
             .aspectRatio(440.0 / 320, contentMode: .fit)
             .accessibilityLabel(pad == nil ? "Controller picture, no controller" : "Controller picture, live input")
             if turns {
-                Tabs(names: ["Front", "Back", "Top"], selection: $view)
+                views
             }
         }
         // The picture turns to what is marked: M1...M4 are on the back, a trigger shows from the
@@ -359,6 +360,15 @@ struct ControllerPicture: View {
 
 // Apart from the drawing above only to keep that one within a length that still reads.
 extension ControllerPicture {
+    /// The views' tabs. The line under them shows for the mirrored back only and keeps its place.
+    private var views: some View {
+        Group {
+            Tabs(names: ["Front", "Back", "Top"], selection: $view)
+            Text("Mirrored, as if seen through the controller in your hands: left stays on the left.")
+                .font(.callout).foregroundStyle(.secondary).opacity(view == 1 ? 1 : 0).accessibilityHidden(view != 1)
+        }
+    }
+
     /// What lies on top of the front's parts: the marks printed on the small buttons, and the
     /// motors, two in the grips and two at the triggers, in the controller's order. A motor is a
     /// dot with two rings going out from it; the marked one is bright.
@@ -382,8 +392,8 @@ extension ControllerPicture {
 
     /// The view that shows what is marked, if anything is.
     private var side: Int? {
-        if let marked {
-            return marked < 5 ? 1 : 0
+        if let button = marked ?? outlined.first {
+            return button < 5 ? 1 : 0
         }
         return markedTrigger != nil ? 2 : markedStick != nil || motors ? 0 : nil
     }

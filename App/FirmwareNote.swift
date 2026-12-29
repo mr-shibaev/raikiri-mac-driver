@@ -16,7 +16,7 @@ struct FirmwareNote: View {
             // Both versions are four numbers with dots between them, so comparing them as
             // numbers in a string puts them in the right order.
             if let newest, newest.compare(firmware, options: .numeric) == .orderedDescending {
-                Button("Update available: \(newest)") { warning = true }
+                Button("Update on Windows: \(newest)") { warning = true }
                     .buttonStyle(PanelButton(lit: true, small: true))
                     .popover(isPresented: $warning, arrowEdge: .bottom) {
                         VStack(alignment: .leading, spacing: 8) {
@@ -25,8 +25,9 @@ struct FirmwareNote: View {
                                 """
                                 This app does not update the firmware, and no update from macOS has been \
                                 checked: one that fails can leave the controller unusable. ASUS publishes \
-                                its update tool for Windows only. Update the controller on Windows, with \
-                                ASUS Gear Link.
+                                its update tool for Windows only, which is why Gear Link on a Mac shows \
+                                no update on its Firmware Update page. Update the controller on Windows, \
+                                with ASUS Gear Link.
                                 """)
                         }
                         .frame(width: 340, alignment: .leading)
@@ -35,8 +36,10 @@ struct FirmwareNote: View {
             }
         }
         .task {
-            // What Gear Link's Firmware Update page asks its own site for, by the receiver's
-            // USB product ID (7314 is 0x1c92). No answer, or one in another shape: no button.
+            // What Gear Link's Firmware Update page asks its own site for on Windows, by the
+            // receiver's USB product ID (7314 is 0x1c92). On a Mac that page asks for
+            // .../mac/manifest.json, gets no list (503) and so shows no update. No answer
+            // here, or one in another shape: no button.
             guard
                 let url = URL(string: "https://gearlink.asus.com/firmware-update-tools/7314/windows/manifest.json"),
                 let (data, _) = try? await URLSession.shared.data(from: url),

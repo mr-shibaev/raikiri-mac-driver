@@ -59,21 +59,26 @@ extension Page where Accessory == EmptyView {
 }
 
 /// Stands in the middle of a pane in place of its settings while there is no controller to
-/// read them from. `receiver` says whether at least the receiver is plugged in.
+/// read them from. `receiver` says whether at least the receiver or the cable is plugged in.
 struct Waiting: View {
     let receiver: Bool
+    /// macOS is replacing the driver: the controller is back as soon as that is done.
+    var updating = false
 
     var body: some View {
         VStack(spacing: 10) {
             Image(systemName: "gamecontroller").font(.system(size: 48)).foregroundStyle(.tertiary)
-            Text(receiver ? "Waiting for the controller" : "Plug in the 2.4 GHz receiver")
+            Text(updating ? "Updating the driver" : receiver ? "Waiting for the controller" : "Connect the controller")
                 .font(.title2.weight(.semibold))
                 .padding(.top, 6)
             Text(
-                receiver
-                    ? "Press a button on the controller if it fell asleep, or turn it on with its switch at 2.4 GHz.\n"
-                        + "Its settings show up as soon as it answers."
-                    : "The controller's settings are read and changed through it."
+                updating
+                    ? "macOS is putting in the new version of the driver.\nThe controller is back in a moment."
+                    : receiver
+                        ? "Press a button on the controller if it fell asleep, or turn it on with its switch "
+                            + "at 2.4 GHz.\nIts settings show up as soon as it answers."
+                        : "Plug in its 2.4 GHz receiver, or connect it with a cable and switch it to wired mode.\n"
+                            + "Its settings are read and changed through either."
             )
             .foregroundStyle(.secondary)
         }
@@ -195,8 +200,33 @@ struct Dropdown: View {
     let names: [String]
     let chosen: Int?
     var columns = 1
+    /// How wide a choice of `names` is.
+    var width = 130.0
+    /// A picture of the choice of `names` with this index, shown over its name.
+    var art: ((Int) -> AnyView)?
+    /// More choices, of another kind than `names`: they stand under a line of their own, each
+    /// as wide as the list, and their indices go on where those of `names` end.
+    var more: [String] = []
+    /// What the choices in `more` are for, said above them.
+    var note = ""
     let choose: (Int) -> Void
     @State private var open = false
+
+    private func choice(_ index: Int, _ name: String) -> some View {
+        Button {
+            choose(index)
+            open = false
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                if index < names.count {
+                    art?(index)
+                }
+                Text(name).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .buttonStyle(PanelButton(lit: index == chosen))
+        .accessibilityAddTraits(index == chosen ? .isSelected : [])
+    }
 
     var body: some View {
         Button {
@@ -211,18 +241,17 @@ struct Dropdown: View {
         }
         .buttonStyle(PanelButton(lit: open))
         .popover(isPresented: $open, arrowEdge: .bottom) {
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(130), spacing: 8), count: columns), spacing: 8) {
-                ForEach(names.indices, id: \.self) { index in
-                    Button {
-                        choose(index)
-                        open = false
-                    } label: {
-                        Text(names[index]).frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .buttonStyle(PanelButton(lit: index == chosen))
-                    .accessibilityAddTraits(index == chosen ? .isSelected : [])
+            VStack(alignment: .leading, spacing: 8) {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(width), spacing: 8), count: columns), spacing: 8) {
+                    ForEach(names.indices, id: \.self) { choice($0, names[$0]) }
+                }
+                if !more.isEmpty {
+                    Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 4)
+                    Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    ForEach(more.indices, id: \.self) { choice(names.count + $0, more[$0]) }
                 }
             }
+            .frame(width: (Double(columns) * (width + 8)) - 8)
             .padding(12)
             .background(Theme.background)
             .environment(\.colorScheme, .dark)
@@ -248,16 +277,19 @@ struct LevelSlider: View {
                 Text("\(value)%").font(.body.weight(.semibold)).monospacedDigit()
             }
             GeometryReader { geometry in
-                let width = geometry.size.width
+                // The knob's middle goes from half a knob inside one end of the track to half a
+                // knob inside the other, so that at 0 and at 100% the whole knob is still over
+                // the track: the half of it past the end took no clicks.
+                let travel = geometry.size.width - 16
                 ZStack(alignment: .leading) {
                     Capsule().fill(Theme.raised).frame(height: 6)
-                    Capsule().fill(Theme.accent).frame(width: width * Double(value) / 100, height: 6)
+                    Capsule().fill(Theme.accent).frame(width: 8 + (travel * Double(value) / 100), height: 6)
                     Circle().fill(.white).frame(width: 16, height: 16)
                         .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
                         .background {
                             Circle().fill(Theme.accent.opacity(pointed ? 0.35 : 0)).frame(width: 28, height: 28)
                         }
-                        .offset(x: width * Double(value) / 100 - 8)
+                        .offset(x: travel * Double(value) / 100)
                 }
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
@@ -265,7 +297,7 @@ struct LevelSlider: View {
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { drag in
-                            let asked = Int((drag.location.x / width * 100).rounded())
+                            let asked = Int(((drag.location.x - 8) / travel * 100).rounded())
                             value = min(max(asked, range.lowerBound), range.upperBound)
                         }
                         .onEnded { _ in done() })

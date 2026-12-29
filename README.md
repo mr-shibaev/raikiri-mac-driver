@@ -21,7 +21,7 @@ The app that installs the driver also changes the controller's own settings:
 
 ## Status
 
-Version 1.0.2; changes are listed in [CHANGELOG.md](CHANGELOG.md). There is no ready-made
+Version 1.1.0; changes are listed in [CHANGELOG.md](CHANGELOG.md). There is no ready-made
 download: you build and sign it yourself.
 
 | What | State |
@@ -74,7 +74,7 @@ again every five seconds while it is in front. Checked: the mark followed the ca
 pulled out and plugged in. Asking does not keep the controller awake: it fell asleep while it
 was being asked every five seconds.
 
-Without the receiver, and while the controller does not answer, the Controller and Lighting
+With neither the receiver nor the cable plugged in, and while the controller does not answer, the Controller and Lighting
 panes show no settings, only a line in the middle that says what is missing. A controller
 that leaves an ask unanswered for a second counts as gone, and the app keeps asking until it
 is back. Checked: the app started with the controller off showed the line, and the settings
@@ -92,7 +92,16 @@ asleep, the first `ff aa` came and the line came up. Not checked: coming back to
 controller fell asleep behind another one, and a change made in the last second before the
 line.
 
-The app's Controller pane reads the controller's own settings over the receiver (battery,
+The settings go over the cable as well: the controller on a cable (USB 0B05:1C91) has the same
+settings channel as the receiver. With both plugged in the app talks to the cable first, and
+moves on to the other one when the one it talks to stays silent for a second or says `ff aa`.
+The sidebar says which of the two the settings go through. Checked over the cable alone: the
+settings came up when the app was opened, and a vibration strength changed with the raw
+command was read back changed, then put back and saved. Not checked: a change made in the
+app's own panes over the cable, the receiver and the cable plugged in at once, and pulling the
+cable out while the app is open.
+
+The app's Controller pane reads the controller's own settings over the receiver or the cable (battery,
 trigger ranges, vibration strength, what the rear buttons act as, stick curves) and shows them
 in cards around a drawing of the controller. Checked: the values match what ASUS Gear Link
 shows for the same controller, and the drawing lights up what is pressed. The drawing has three
@@ -103,12 +112,45 @@ cards turns the drawing to the side that button is on and marks it. Pointing at 
 card, a stick's card or a motor's slider marks that part the same way, a trigger from the top;
 seen on screen for a stick only.
 
+A rear button lights up on the drawing as the button it is set to act as, since that is all the
+controller tells of it. A rear button that is disabled, or set to change a stick's curve, sends
+nothing when pressed, so the drawing does not show its press. Looked for over the cable: a
+build of the driver that logged any message of another kind and any change in the six unused
+bytes at the end of the input report logged nothing while the disabled rear buttons were
+pressed.
+
 The same cards change those settings and save them in the controller: trigger ranges, the
 stick's response curve with its dead zone, outer threshold and inverted axes, what the rear
 buttons M1...M6 act as, and the strength of the four motors. Checked for one change of each
 kind, when these controls were on a pane of their own: after the change a second program
 asked the controller for its settings and got the new value, and the old value after the
 change was undone. Checked again in the cards for a rear button only.
+
+The points of a stick's curve are dragged on its chart, on any of the five curves, as in Gear
+Link: the four in the middle both ways, the two ends, which are the dead zone and the outer
+threshold, along the movement only. A point stays between its neighbors both ways. Checked
+over the cable on the left stick's Linear curve: after drags of the ends and of the middle
+points a second program read the curve back with their new places. Not checked: whether the
+controller takes any place for a point, and what a curve that bends back would do, which the
+chart does not let one draw.
+
+The chart draws the curve smooth through its points, as Gear Link does. What the controller
+gives between two points is not known to follow that bend: the one value measured there, 24%
+at 63% of the travel on the Gentle curve, fits a straight line between the points as well.
+
+A rear button can also be set to change a stick's response curve while it is held, instead of
+acting as a button, Gear Link's "joystick sensitivity": its list has "Hold: left stick
+sensitivity" and "Hold: right stick sensitivity" under a line of their own, and a second list
+then picks the curve.
+ASUS describes this as toggling the stick's sensitivity on the fly, for example a Gentle curve
+for careful aiming. Checked over the cable: a paddle set to the left stick's Gentle curve in the
+app was read back so by a second program, and with the stick held still, each press of that
+paddle moved the position the gamepad reports at once from 63% of the stick's travel to 24%,
+which is what the Gentle curve gives there, and back. The curve chosen for the stick itself
+stayed Linear all the while, so its card does not change on a press. The other curve lasts
+only while the button is held, and the stick's own curve is back when it is let go: tried by
+hand with the Gentle and the Rapid curves, not measured by a program. Not checked: the right
+stick.
 
 The controller keeps five profiles, each a full set of these settings, and uses one of them.
 The sidebar's Profile list switches between them. Checked: after choosing Profile 2, and after
@@ -175,11 +217,14 @@ back to the menu. Not checked: any numbers of how a part behaves before and afte
 
 The Controller pane shows the controller's firmware next to its title. To say whether ASUS has a
 newer one, the app asks gearlink.asus.com once each time the pane opens, for the list that Gear
-Link's own Firmware Update page reads; nothing about the Mac or the controller is sent. A newer
-version shows as a button, and the button only warns: the app never updates the firmware, no
-update from macOS has been checked, and ASUS publishes its update tool for Windows only. Checked:
-the pane showed 3.26.03.22, the version Gear Link showed for the same controller, and offered
-3.32.03.27, the version in ASUS's list that day.
+Link's own Firmware Update page reads on Windows; nothing about the Mac or the controller is
+sent. A newer version shows as an "Update on Windows" button, and the button only warns: the app
+never updates the firmware, no update from macOS has been checked, and ASUS publishes its update
+tool for Windows only. Gear Link on a Mac asks for a list for macOS, gets none, and so shows only
+the current version on its Firmware Update page. Checked through the receiver: the pane showed
+3.26.03.22, the version Gear Link showed for the same controller, and offered 3.32.03.27, the
+version in ASUS's list that day. Over the cable, where the controller gives its version in
+another place of the answer, the pane showed the same two.
 
 The Diagnostics pane makes a report for an issue: the app's and macOS's versions, the driver's
 state, the controller's settings as last read, the last two hundred commands and answers on the
@@ -201,7 +246,6 @@ Not checked yet:
   controller reports as its settings was compared
 - the d-pad directions among the rear buttons' choices: their codes were read off Gear Link's
   icons
-- the settings over the cable: they are read and changed through the receiver only
 - other Windows compatibility layers
 - a long Mac sleep over the cable
 
@@ -344,8 +388,11 @@ distribution entitlement above.
 
 ## Uninstall
 
-Press **Uninstall driver** on the app's Driver pane (the app then does not install the driver
-again until **Install driver** is pressed there), or run:
+Press **Uninstall driver** on the app's Driver pane, or run the command below. The app then
+does not install the driver again by itself: every pane gives way to a page with an **Install
+driver** button, which puts it back. Checked: after the removal that page took the panes'
+place, its button brought up the page that asks to allow the driver, and once the driver's
+switch was on in System Settings, macOS listed the driver as activated and enabled again.
 
 ```sh
 /Applications/RaikiriDriver.app/Contents/MacOS/RaikiriDriver deactivate
@@ -411,7 +458,8 @@ With `--times` every button line carries its wall-clock time, to compare with an
   real controller.
 - `App/` - the app, Swift 6 and SwiftUI. It activates and deactivates the driver extension
   embedded in it, shows the controller's settings and changes them. They go over
-  a vendor HID interface of the receiver that the driver does not touch; ASUS does not document
+  a vendor HID interface, of the receiver or of the controller on a cable, that the driver does
+  not touch; ASUS does not document
   it, the format is in `App/ControllerSettings.swift`.
 - `Tools/probe/` - `raikiri-probe`.
 - `Tools/icon/` - draws the app's icon from the app's own picture of the controller;

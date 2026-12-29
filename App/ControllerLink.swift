@@ -1,5 +1,5 @@
-// Reads and changes the controller's settings over the settings channel of its 2.4 GHz receiver
-// (see ControllerSettings.swift). Whether the cable has the same channel is not known yet.
+// Reads and changes the controller's settings over its settings channel (see
+// ControllerSettings.swift), which its 2.4 GHz receiver and the controller on a cable both have.
 
 import AppKit
 import IOKit.hid
@@ -11,8 +11,11 @@ final class ControllerLink {
     /// What the controller last reported. A view that changes a setting puts the new value here
     /// at once and sends it with `write`; the read that follows the write confirms or corrects it.
     var settings = ControllerSettings()
-    /// The receiver's own name, nil while it is not plugged in.
+    /// The name of what the settings go through, the receiver or the controller on its cable;
+    /// nil while neither is plugged in.
     private(set) var deviceName: String?
+    /// True while they go through the cable.
+    private(set) var wired = false
     /// True once the controller has answered every request: the receiver stays plugged in while
     /// the controller is off.
     private(set) var loaded = false
@@ -24,7 +27,18 @@ final class ControllerLink {
     @ObservationIgnored private(set) var traffic: [String] = []
 
     @ObservationIgnored private let manager = IOHIDManagerCreate(kCFAllocatorDefault, 0)
-    @ObservationIgnored private var device: IOHIDDevice?
+    /// What is plugged in: the receiver (0B05:1C92), the controller on its cable (0B05:1C91), or
+    /// both. The first one is talked to. The cable goes first: it is the controller itself,
+    /// while the receiver stays plugged in with the controller off or in wired mode.
+    @ObservationIgnored private var devices: [IOHIDDevice] = [] {
+        didSet {
+            deviceName = devices.first.map {
+                IOHIDDeviceGetProperty($0, kIOHIDProductKey as CFString) as? String ?? "Controller"
+            }
+            wired =
+                devices.first.flatMap { IOHIDDeviceGetProperty($0, kIOHIDProductIDKey as CFString) as? Int } == 0x1c91
+        }
+    }
     @ObservationIgnored private var pending: ArraySlice<[UInt8]> = []
     /// Runs from a request's going out until any answer comes, see `sendNext`.
     @ObservationIgnored private var deadline: Task<Void, Never>?
@@ -33,41 +47,51 @@ final class ControllerLink {
         // The link lives as long as the app, so the callbacks can hold it unretained. They run on
         // the main run loop, which is what assumeIsolated relies on.
         let context = Unmanaged.passUnretained(self).toOpaque()
-        IOHIDManagerSetDeviceMatching(manager, [kIOHIDVendorIDKey: 0x0b05, kIOHIDProductIDKey: 0x1c92] as CFDictionary)
+        IOHIDManagerSetDeviceMatchingMultiple(
+            manager,
+            [0x1c92, 0x1c91].map { [kIOHIDVendorIDKey: 0x0b05, kIOHIDProductIDKey: $0] } as CFArray)
         IOHIDManagerRegisterDeviceMatchingCallback(
             manager,
             { context, _, _, device in
                 let link = Unmanaged<ControllerLink>.fromOpaque(context!).takeUnretainedValue()
                 MainActor.assumeIsolated {
-                    link.device = device
-                    link.deviceName =
-                        IOHIDDeviceGetProperty(device, kIOHIDProductKey as CFString) as? String ?? "Receiver"
-                    link.refresh()
+                    let cable = IOHIDDeviceGetProperty(device, kIOHIDProductIDKey as CFString) as? Int == 0x1c91
+                    link.devices.insert(device, at: cable ? 0 : link.devices.count)
+                    if link.devices.first == device {
+                        link.refresh()
+                    }
                 }
             }, context)
         IOHIDManagerRegisterDeviceRemovalCallback(
             manager,
-            { context, _, _, _ in
+            { context, _, _, device in
                 let link = Unmanaged<ControllerLink>.fromOpaque(context!).takeUnretainedValue()
                 MainActor.assumeIsolated {
-                    link.device = nil
-                    link.deviceName = nil
+                    let talkedTo = link.devices.first == device
+                    link.devices.removeAll { $0 == device }
+                    guard talkedTo else { return }
                     // The settings stay as they were: the cards go away on `loaded`, but their
                     // sliders are asked for a value once more before that, and emptied settings
-                    // crashed there. The next connection reads every one of them again.
-                    link.loaded = false
-                    // A change that did not go out is dropped, not kept for the next connection.
-                    link.pending = []
+                    // crashed there. The next connection reads every one of them again. A change
+                    // that did not go out is dropped, not kept for it. If the other one is still
+                    // plugged in, the next tick reads the settings through it.
+                    link.gone()
                 }
             }, context)
         IOHIDManagerRegisterInputReportCallback(
             manager,
-            { context, _, _, _, id, report, length in
+            { context, _, sender, _, id, report, length in
                 guard id == 0xb0, length > 1 else { return }
                 // The first byte is the report ID, the answer follows it.
                 let answer = Array(UnsafeBufferPointer(start: report, count: length).dropFirst())
                 let link = Unmanaged<ControllerLink>.fromOpaque(context!).takeUnretainedValue()
-                MainActor.assumeIsolated { link.receive(answer) }
+                MainActor.assumeIsolated {
+                    // Only what the one talked to says: the receiver answers another program's
+                    // asks too while the controller is on its cable.
+                    if let first = link.devices.first, sender == Unmanaged.passUnretained(first).toOpaque() {
+                        link.receive(answer)
+                    }
+                }
             }, context)
         IOHIDManagerScheduleWithRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
         IOHIDManagerOpen(manager, 0)
@@ -112,8 +136,7 @@ final class ControllerLink {
             // triggers' ranges, while the charge and the firmware it went on answering by itself.
             // Changes still waiting are dropped; the tick reads what the controller really has
             // once it is back.
-            loaded = false
-            pending = []
+            gone()
             return
         }
         let raw = [ControllerSettings.rawTrigger, ControllerSettings.rawStick].contains { answer.starts(with: $0) }
@@ -123,15 +146,29 @@ final class ControllerLink {
         }
         // Another program (Gear Link in a browser) can be asking too, and its answers arrive
         // here as well: only the answer to our own request moves the queue on.
-        guard settings.apply(answer), let request = pending.first, answer.starts(with: request) else { return }
+        guard settings.apply(answer, wired: wired), let request = pending.first, answer.starts(with: request) else {
+            return
+        }
         pending.removeFirst()
         loaded = loaded || pending.isEmpty
         sendNext()
     }
 
+    /// The controller does not answer through the one talked to: its settings go off the screen,
+    /// what was waiting to go out is dropped, and the next tick asks through the other one if
+    /// both are plugged in. It is the one that answers when the first is a receiver whose
+    /// controller is on its cable.
+    private func gone() {
+        loaded = false
+        pending = []
+        if devices.count > 1 {
+            devices.append(devices.removeFirst())
+        }
+    }
+
     /// The timer's tick, see `init`. Apart from it only to keep `init` short.
     private func tick() {
-        guard NSApp.isActive, device != nil else { return }
+        guard NSApp.isActive, !devices.isEmpty else { return }
         if !loaded {
             refresh()
             return
@@ -175,7 +212,7 @@ final class ControllerLink {
     /// Sends one command right now, past the queue: a calibration's start, its stop and its
     /// asks for raw readings, which go out many times a second.
     func send(_ command: [UInt8]) {
-        guard let device else { return }
+        guard let device = devices.first else { return }
         note(">", command)
         let report = [0xb0] + command + [UInt8](repeating: 0, count: 63 - command.count)
         if IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, 0xb0, report, report.count) != kIOReturnSuccess {
@@ -207,8 +244,7 @@ final class ControllerLink {
                 try? await Task.sleep(for: .seconds(1))
                 if !Task.isCancelled {
                     deadline = nil
-                    loaded = false
-                    pending = []
+                    gone()
                 }
             }
         }

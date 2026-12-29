@@ -18,6 +18,12 @@ struct ControllerView: View {
     /// The side whose vibration card the pointer is over: the picture then shows all the motors,
     /// so that they do not come and go as the pointer moves between the card's sliders.
     @State private var pointedVibration: Int?
+    /// The title of the card the pointer is over: it is outlined, and a line goes from it to
+    /// what it sets on the picture.
+    @State private var pointedCard: String?
+    /// The rear button that was last set here to change a stick's curve: its list of curves
+    /// flashes as it comes up. One that was set so before the pane opened does not.
+    @State private var newCurve: Int?
     /// True while the reset of everything waits for a yes.
     @State private var resetting = false
 
@@ -77,6 +83,7 @@ struct ControllerView: View {
         }
         .frame(width: Theme.sideWidth)
         .onHover(perform: hover($pointedTrigger, side))
+        .modifier(Tied(title: side == 0 ? "Left trigger" : "Right trigger", pointed: $pointedCard))
     }
 
     /// A stick's travel in use, from the dead zone to the outer threshold, with the sliders that
@@ -84,12 +91,9 @@ struct ControllerView: View {
     /// still reads.
     private func travel(_ side: Int, _ slot: Int, _ curve: StickCurve, _ send: @escaping () -> Void) -> some View {
         HStack(spacing: 14) {
-            // The dial fills up by how far the stick is from its middle, in any direction.
-            RangeDial(range: min(curve.deadZone, curve.outerThreshold)...curve.outerThreshold) {
-                guard let pad = side == 0 ? $0?.leftThumbstick : $0?.rightThumbstick else { return 0 }
-                return min(1, hypot(pad.xAxis.value, pad.yAxis.value))
-            }
-            .frame(width: 108, height: 76)
+            // Big enough for a dead zone of a tenth of the travel to show round the dot at rest.
+            StickDial(side: side, deadZone: curve.deadZone, outerThreshold: curve.outerThreshold)
+                .frame(width: 120, height: 120)
             VStack(spacing: 10) {
                 // The curve has to keep rising, so both ends stop short of its points.
                 LevelSlider(
@@ -139,10 +143,9 @@ struct ControllerView: View {
                     }
                 }
                 travel(side, slot, curve, send)
-                // ponytail: the curve's points are shown, not moved. Dragging them is for the two
-                // Customize slots, once somebody needs it.
-                // The chart takes the height that is left, as far as it stays about square.
-                CurveChart(curve: curve)
+                // The chart takes the height that is left, as far as it stays about square. Its
+                // points are dragged on any of the five curves, as in Gear Link.
+                CurveChart(curve: curve, change: { link.settings.curves[side][slot] = $0 }, done: send)
                     .aspectRatio(1.05, contentMode: .fit)
                     .frame(minHeight: 185, maxHeight: .infinity)
             }
@@ -154,6 +157,7 @@ struct ControllerView: View {
             }
             .frame(width: Theme.sideWidth)
             .onHover(perform: hover($pointedStick, side))
+            .modifier(Tied(title: side == 0 ? "Left stick" : "Right stick", pointed: $pointedCard))
         } else {
             // Keeps the picture in the middle while a stick's curve is not read yet.
             Color.clear.frame(width: Theme.sideWidth)
@@ -188,8 +192,13 @@ struct ControllerView: View {
         }
         .frame(width: Theme.sideWidth)
         .onHover(perform: hover($pointedVibration, side))
+        .modifier(Tied(title: side == 0 ? "Left vibration" : "Right vibration", pointed: $pointedCard))
     }
+}
 
+// The rest of the pane, apart from the cards above only to keep each part within a length that
+// still reads.
+extension ControllerView {
     /// What some of the rear buttons act as, each with the list of what it can act as. The one
     /// under the pointer is marked on the picture, which turns to the side it is on.
     private func rear(_ title: String, _ buttons: [Int]) -> some View {
@@ -197,18 +206,35 @@ struct ControllerView: View {
             HStack(alignment: .top, spacing: 12) {
                 ForEach(buttons, id: \.self) { button in
                     let code = link.settings.rearButtons[button]
+                    // Set when the button changes a stick's response curve instead of acting as
+                    // a button: the stick's name is then what the list says, and a second list
+                    // under it has the curve.
+                    let curve = link.settings.rearCurves[button]
                     VStack(alignment: .leading, spacing: 6) {
                         Text("\(ControllerSettings.rearNames[button - 1]) (M\(button))")
                             .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                         Dropdown(
-                            title: code.map(ControllerSettings.buttonName) ?? "-",
+                            title: curve.map { $0.stick == 0 ? "Left stick" : "Right stick" }
+                                ?? code.map(ControllerSettings.buttonName) ?? "-",
                             names: ControllerSettings.buttons.map(\.name),
-                            chosen: ControllerSettings.buttons.firstIndex { $0.code == code }, columns: 2
+                            chosen: curve.map { ControllerSettings.buttons.count + $0.stick }
+                                ?? ControllerSettings.buttons.firstIndex { $0.code == code },
+                            columns: 2, more: ["Hold: left stick sensitivity", "Hold: right stick sensitivity"],
+                            note: "While the button is held, the stick answers by another of its response "
+                                + "curves: Gentle for careful aiming, Rapid for quick turns. "
+                                + "Let go, and the stick's own curve is back."
                         ) { choice in
-                            link.settings.rearButtons[button] = ControllerSettings.buttons[choice].code
-                            link.write([
-                                ControllerSettings.setRearButton(button, code: ControllerSettings.buttons[choice].code)
-                            ])
+                            // As in Gear Link, a button newly set to a stick starts at Linear.
+                            let stick = choice - ControllerSettings.buttons.count
+                            let code =
+                                stick < 0 ? ControllerSettings.buttons[choice].code : ControllerSettings.sensitivityCode
+                            link.settings.rearButtons[button] = code
+                            link.settings.rearCurves[button] = stick < 0 ? nil : (stick, 0)
+                            newCurve = stick < 0 ? nil : button
+                            link.write([ControllerSettings.setRearButton(button, code: code, stick: max(stick, 0))])
+                        }
+                        if let curve {
+                            rearCurve(button, curve)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -219,6 +245,31 @@ struct ControllerView: View {
         .overlay(alignment: .topTrailing) {
             reset("the \(title.lowercased())") { link.settings.resetRearButtons(buttons) }
         }
+        .modifier(Tied(title: title, pointed: $pointedCard))
+    }
+
+    /// The list of curves for a rear button that changes a stick's curve: the stick's five
+    /// curves as they are now, each drawn over its name. Apart from the card above only for
+    /// that one's length.
+    private func rearCurve(_ button: Int, _ curve: (stick: Int, slot: Int)) -> some View {
+        Dropdown(
+            title: ControllerSettings.curveNames[curve.slot], names: ControllerSettings.curveNames,
+            chosen: curve.slot, columns: 3, width: 170,
+            art: { slot in
+                AnyView(link.settings.curves[curve.stick][slot].map { CurveChart(curve: $0).frame(height: 120) })
+            },
+            choose: { slot in
+                link.settings.rearCurves[button] = (curve.stick, slot)
+                link.write([
+                    ControllerSettings.setRearButton(
+                        button, code: ControllerSettings.sensitivityCode, stick: curve.stick, slot: slot)
+                ])
+            }
+        )
+        .accessibilityLabel("Response curve: \(ControllerSettings.curveNames[curve.slot])")
+        .modifier(Flash(on: newCurve == button))
+        // A new list for the other stick, so that it flashes too.
+        .id(curve.stick)
     }
 
     var body: some View {
@@ -243,7 +294,8 @@ struct ControllerView: View {
                     HStack(spacing: 12) {
                         stick(0)
                         ControllerPicture(
-                            marked: pointed, motors: pointedVibration != nil, motor: pointedMotor,
+                            marked: pointed, outlined: pointedRear, motors: pointedVibration != nil,
+                            motor: pointedMotor,
                             markedStick: pointedStick, markedTrigger: pointedTrigger,
                             // The lights are faint here: at full strength they compete with the part
                             // the pointer marks.
@@ -251,6 +303,7 @@ struct ControllerView: View {
                             rearButtons: link.settings.rearButtons
                         )
                         .frame(maxWidth: 520)
+                        .anchorPreference(key: Places.self, value: .bounds) { ["picture": $0] }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         stick(1)
                     }
@@ -260,6 +313,11 @@ struct ControllerView: View {
                         vibration(1)
                     }
                     .fixedSize(horizontal: false, vertical: true)
+                }
+                .overlayPreferenceValue(Places.self) {
+                    TieLines(
+                        places: $0, card: pointedCard, lines: pointedLines,
+                        only: pointed.map { TieLines.rear[$0 - 1] })
                 }
                 .overlay(alignment: .topTrailing) {
                     // Not a card's reset: it stands apart from the cards, on the title's line, and
@@ -280,5 +338,56 @@ struct ControllerView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             link.refresh()
         }
+    }
+
+    /// The rear buttons that the card under the pointer sets, if it is one of those two cards.
+    private var pointedRear: [Int] {
+        pointedCard == "Front buttons" ? [5, 6] : pointedCard == "Back paddles" ? [2, 4, 1, 3] : []
+    }
+
+    /// The lines from the card under the pointer to what it sets, as places on the picture's
+    /// sheet: to the one button the pointer is over, or to everything the card sets.
+    private var pointedLines: [(from: Double?, parts: [(Double, Double)])] {
+        if let pointedTrigger {
+            return [(nil, [TieLines.triggers[pointedTrigger]])]
+        }
+        if let pointedStick {
+            return [(nil, [TieLines.sticks[pointedStick]])]
+        }
+        if let pointedVibration {
+            // One line that forks to both motors of the side, whichever slider the pointer is
+            // on: a line to the top motor alone would run up along the stick's card.
+            return [(nil, [TieLines.motors[pointedVibration], TieLines.motors[pointedVibration + 2]])]
+        }
+        // A line of its own for each rear button. The same lines while the pointer is on one
+        // button's row: only that button's is then drawn. A paddle's line starts over the
+        // middle of its list: the lists are M2, M4, M1, M3, a quarter of the card each.
+        // ponytail: quarters of the card, not the lists' own frames; measure them if the
+        // card's columns stop being equal.
+        return pointedCard == "Front buttons"
+            ? [(nil, [TieLines.rear[4]]), (nil, [TieLines.rear[5]])]
+            : pointedCard == "Back paddles"
+                ? [
+                    (0.125, [TieLines.rear[1]]), (0.375, [TieLines.rear[3]]), (0.625, [TieLines.rear[0]]),
+                    (0.875, [TieLines.rear[2]]),
+                ] : []
+    }
+}
+
+/// Draws the eye to a control that the user's choice has just brought up: its outline lights up
+/// three times and stays off.
+private struct Flash: ViewModifier {
+    let on: Bool
+    @State private var faded = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Theme.accent.opacity(on && !faded ? 1 : 0), lineWidth: 1.5)
+            }
+            .onAppear {
+                withAnimation(.easeInOut(duration: 0.3).repeatCount(5, autoreverses: true)) { faded = true }
+            }
     }
 }

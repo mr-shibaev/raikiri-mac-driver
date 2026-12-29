@@ -50,7 +50,8 @@ struct DiagnosticsView: View {
                 "RaikiriDriver \(info?["CFBundleShortVersionString"] ?? "-") (\(info?["CFBundleVersion"] ?? "-"))",
                 "macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)",
                 "Driver extension: \(installer.status); installed: \(installer.installed)",
-                "Receiver: \(link.deviceName ?? "not plugged in")",
+                "Settings go through: "
+                    + (link.deviceName.map { "\($0), \(link.wired ? "cable" : "receiver")" } ?? "nothing plugged in"),
                 "Controller answers: \(link.loaded)",
                 "Game controllers macOS sees: \(controllers.isEmpty ? "none" : controllers.joined(separator: ", "))",
                 "", "Settings as last read:", settings,

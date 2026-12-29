@@ -102,6 +102,12 @@ enum SettingsTest {
         precondition(
             settings.apply(answer(0x12, 0x00, 0x00, 0x00, 0x00, 0x09, 0x00, 0x03, 0x05, 0x07, 0x01, 0x22, 0x03, 0x26)))
         precondition(settings.profile == 1)
+        // The controller's firmware, 3.26.03.22: after the profile through the receiver, at the
+        // answer's start over the cable (captured there 2026-12-29).
+        let receiver = answer(0x12, 0x00, 0x00, 0x00, 0x00, 0x09, 0x00, 0x03, 0x05, 0x07, 0x00, 0x22, 0x03, 0x26, 0x03)
+        precondition(settings.apply(receiver) && settings.firmware == "3.26.03.22")
+        let cable = answer(0x12, 0x00, 0x00, 0x00, 0x22, 0x03, 0x26, 0x03, 0x05, 0x07, 0x00, 0x00, 0x22, 0x03)
+        precondition(settings.apply(cable, wired: true) && settings.firmware == "3.26.03.22")
         precondition(ControllerSettings.selectProfile(1) == [0x52, 0x00, 0x01])
         precondition(
             settings.apply(
@@ -113,6 +119,26 @@ enum SettingsTest {
         precondition(
             settings.apply(answer(0x12, 0x01, 0x00, 0x00, 0x11, 0x02, 0x00, 0x00, 0x11, 0x02, 0x00, 0x00, 0x12, 0x02)))
         precondition(settings.rearButtons[1] == 0x11 && settings.rearButtons[2] == 0xff)
+        // Captured 2026-12-29 over the cable, after Gear Link set M1 to "Right joystick
+        // sensitivity", Rapid: the code, its kind, the stick, the curve slot.
+        precondition(
+            settings.apply(
+                answer(
+                    0x12, 0x01, 0x00, 0x00, 0x0c, 0x02, 0x01, 0x01, 0xff, 0x01, 0x00, 0x00, 0xff, 0x01, 0x00, 0x00,
+                    0xff, 0x01)))
+        precondition(settings.rearButtons[1] == ControllerSettings.sensitivityCode && settings.rearButtons[2] == 0xff)
+        precondition(settings.rearCurves[1].map { $0 == (1, 1) } == true && settings.rearCurves[2] == nil)
+        // What Gear Link wrote for that, and for the left stick's Customize 2.
+        let rear: [UInt8] = [0x51, 0x00, 0x00, 0x00, 0x10, 0x02, 0x0c, 0x02]
+        precondition(ControllerSettings.setRearButton(1, code: 0x0c, stick: 1, slot: 1) == rear + [0x01, 0x01])
+        precondition(ControllerSettings.setRearButton(1, code: 0x0c, stick: 0, slot: 4) == rear + [0x00, 0x04])
+        // A stick or a slot that does not exist is not taken for a curve.
+        precondition(settings.apply(answer(0x12, 0x01, 0x00, 0x00, 0x0c, 0x02, 0x02, 0x09)))
+        precondition(settings.rearCurves[1] == nil)
+        // A reset forgets the curve.
+        precondition(settings.apply(answer(0x12, 0x01, 0x00, 0x00, 0x0c, 0x02, 0x00, 0x02)))
+        _ = settings.resetRearButtons([1])
+        precondition(settings.rearButtons[1] == 0xff && settings.rearCurves[1] == nil)
     }
 
     /// The resets, as Gear Link's Reset buttons were seen to write them.

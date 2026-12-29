@@ -15,7 +15,13 @@ struct BatteryBar: View {
         HStack(spacing: 8) {
             HStack(spacing: 2) {
                 ForEach(0..<10, id: \.self) { part in
-                    RoundedRectangle(cornerRadius: 2).fill(battery > part * 10 ? charge : Theme.raised)
+                    // A part stands for ten percent and is lit as far as the charge reaches
+                    // into it: at 85% the ninth is lit by half.
+                    let lit = min(max(Double(battery - (part * 10)) / 10, 0), 1)
+                    RoundedRectangle(cornerRadius: 2).fill(
+                        LinearGradient(
+                            stops: [.init(color: charge, location: lit), .init(color: Theme.raised, location: lit)],
+                            startPoint: .leading, endPoint: .trailing))
                 }
             }
             .frame(height: height)

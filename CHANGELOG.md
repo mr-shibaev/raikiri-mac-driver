@@ -3,6 +3,53 @@
 Versions follow [Semantic Versioning](https://semver.org). The version is `MARKETING_VERSION`
 in `project.yml`, and a release is the commit tagged `v<version>`.
 
+## 1.1.0 - 2026-12-29
+
+### Added
+
+- The settings are read and changed over the cable too, not only through the 2.4 GHz
+  receiver. The sidebar says which of the two they go through.
+- On the Controller pane the card under the pointer gets an outline, and a line with a dot at
+  each end goes from it to what it sets on the picture. A card of rear buttons outlines all of
+  its buttons there and fills the one whose row the pointer is over.
+- A rear button can be set to change a stick's response curve while it is held, Gear Link's
+  "joystick sensitivity": pick "Hold: left stick sensitivity" or "Hold: right stick
+  sensitivity" in its list, then the curve in the list that appears under it. That list shows
+  each curve as a chart.
+- The points of a stick's curve can be dragged on its chart, the dead zone and the outer
+  threshold at its ends too. The point under the pointer gets a ring round it.
+- The pointer turns into an open hand over a point of a stick's curve, and into a closed one
+  while the point is dragged.
+- A double click on the top of the window makes it as large as the screen allows, and one more
+  brings back the size it had.
+
+### Changed
+
+- A stick's card shows its travel as a circle seen from above where it had half a dial: the
+  ring from the dead zone to the outer threshold is lit, and a dot follows the stick.
+
+- The chart of a stick's curve splits each cell of its grid into four across and three up,
+  where it was four by four. Its curve is drawn smooth through the points and starts where
+  the dead zone ends, where it was a broken line from the corner.
+- With the driver removed, or refused by macOS, every pane gives way to a page with an
+  "Install driver" button, as it already does to "Allow the driver" while the driver waits
+  for its switch in System Settings.
+- The battery's bar follows the charge within a part too: at 85% the ninth of its ten parts
+  is lit by half, where it was lit whole.
+- The button for a newer firmware is named "Update on Windows", and its note says why Gear
+  Link on a Mac shows no update: ASUS has an update tool for Windows only.
+- With nothing plugged in the app asks to connect the controller, by its receiver or by a
+  cable, where it asked for the receiver.
+
+### Fixed
+
+- On the first start after an update the controller's panes could be used for the second or
+  two before macOS replaced the driver, and what was started then, a calibration for one, was
+  lost when the controller dropped off. The panes now say that the driver is being updated
+  until it is.
+- A slider at 0 or at 100% was hard to take hold of: half of its knob lay past the end of the
+  track and took no clicks. The knob now stays over the track.
+
 ## 1.0.2 - 2026-12-29
 
 ### Added
