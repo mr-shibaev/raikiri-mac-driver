@@ -3,6 +3,15 @@
 Versions follow [Semantic Versioning](https://semver.org). The version is `MARKETING_VERSION`
 in `project.yml`, and a release is the commit tagged `v<version>`.
 
+## Unreleased
+
+### Fixed
+
+- The app went on showing the settings of a controller that had fallen asleep, and changes
+  made then were lost: the receiver answers the charge by itself, which the app took for the
+  controller. It now asks for something only the controller answers, also each time it comes
+  to the front, and counts a second without an answer as gone instead of five to ten.
+
 ## 1.0.0 - 2026-12-28
 
 First release. What was checked on a real controller, and how, is in the README.

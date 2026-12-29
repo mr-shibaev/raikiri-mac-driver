@@ -71,14 +71,26 @@ Also checked: uninstalling the driver and installing it again.
 
 The app shows the battery's charge and whether the charging cable is in, and asks for them
 again every five seconds while it is in front. Checked: the mark followed the cable as it was
-pulled out and plugged in. Not known: whether asking keeps the controller from falling asleep.
+pulled out and plugged in. Asking does not keep the controller awake: it fell asleep while it
+was being asked every five seconds.
 
 Without the receiver, and while the controller does not answer, the Controller and Lighting
 panes show no settings, only a line in the middle that says what is missing. A controller
-that leaves an ask unanswered for five seconds counts as gone, and the app keeps asking until
-it is back. Checked: the app started with the controller off showed the line, and the settings
+that leaves an ask unanswered for a second counts as gone, and the app keeps asking until it
+is back. Checked: the app started with the controller off showed the line, and the settings
 came up once the controller was switched on; with a controller switched off while the app was
 open the line came up too, and the settings were back after it was switched on again.
+
+A controller that fell asleep is another case: the receiver goes on answering for it with the
+charge and the firmware it last saw, and answers `ff aa` to everything else. The app asks for
+the triggers' ranges along with the charge, every five seconds and each time it comes to the
+front, and takes `ff aa` as a controller that is gone. A change made in between is dropped,
+and the settings are read again once the controller is back. Seen: the receiver's answers for
+a sleeping controller. Checked: woken with a button, the controller had its settings on the screen
+again; with the app in front it answered every ask for more than three minutes, then fell
+asleep, the first `ff aa` came and the line came up. Not checked: coming back to the app after the
+controller fell asleep behind another one, and a change made in the last second before the
+line.
 
 The app's Controller pane reads the controller's own settings over the receiver (battery,
 trigger ranges, vibration strength, what the rear buttons act as, stick curves) and shows them

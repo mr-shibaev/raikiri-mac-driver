@@ -71,7 +71,8 @@ struct Waiting: View {
                 .padding(.top, 6)
             Text(
                 receiver
-                    ? "Turn the controller on with its switch at 2.4 GHz. Its settings show up as soon as it answers."
+                    ? "Press a button on the controller if it fell asleep, or turn it on with its switch at 2.4 GHz.\n"
+                        + "Its settings show up as soon as it answers."
                     : "The controller's settings are read and changed through it."
             )
             .foregroundStyle(.secondary)

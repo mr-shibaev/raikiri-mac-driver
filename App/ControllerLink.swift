@@ -26,8 +26,8 @@ final class ControllerLink {
     @ObservationIgnored private let manager = IOHIDManagerCreate(kCFAllocatorDefault, 0)
     @ObservationIgnored private var device: IOHIDDevice?
     @ObservationIgnored private var pending: ArraySlice<[UInt8]> = []
-    /// No answer has come since the timer's last tick or since the last `write`.
-    @ObservationIgnored private var silent = false
+    /// Runs from a request's going out until any answer comes, see `sendNext`.
+    @ObservationIgnored private var deadline: Task<Void, Never>?
 
     init() {
         // The link lives as long as the app, so the callbacks can hold it unretained. They run on
@@ -73,12 +73,17 @@ final class ControllerLink {
         IOHIDManagerOpen(manager, 0)
         // The charge and the charging cable change by themselves, so the power page is asked for
         // again every few seconds while the app is in front and nothing else is going out. The
-        // same tick notices a controller that stopped answering, turned off or out of reach: its
-        // settings go off the screen and everything is asked for again until it is back.
-        // ponytail: whether asking keeps the controller from falling asleep is not known; stop
-        // while it is idle if it turns out to. One lost answer already counts as gone, and the
-        // next tick brings the settings back; wait for two if the screen is ever seen to blink.
+        // same ask notices a controller that stopped answering, see `sendNext`, and the tick
+        // asks for everything again until it is back.
+        // Asking does not keep the controller awake: it was seen to fall asleep while asked.
         Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in
+            MainActor.assumeIsolated { self.tick() }
+        }
+        // Nothing is asked while another app is in front, and the controller can fall asleep
+        // meanwhile: ask at once on coming back, not at the timer's next tick.
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { _ in
             MainActor.assumeIsolated { self.tick() }
         }
     }
@@ -99,6 +104,18 @@ final class ControllerLink {
     /// One answer of the controller. Apart from `init` only to keep that one short.
     private func receive(_ answer: [UInt8]) {
         note("<", answer)
+        // Any answer, also one to another program's ask, says the controller is there.
+        deadline?.cancel()
+        deadline = nil
+        if answer.starts(with: [0xff, 0xaa]) {
+            // What the receiver says in place of a controller that fell asleep: seen for the
+            // triggers' ranges, while the charge and the firmware it went on answering by itself.
+            // Changes still waiting are dropped; the tick reads what the controller really has
+            // once it is back.
+            loaded = false
+            pending = []
+            return
+        }
         let raw = [ControllerSettings.rawTrigger, ControllerSettings.rawStick].contains { answer.starts(with: $0) }
         if raw, answer.count >= 8 {
             self.raw = [Int(answer[4]) | Int(answer[5]) << 8, Int(answer[6]) | Int(answer[7]) << 8]
@@ -107,7 +124,6 @@ final class ControllerLink {
         // Another program (Gear Link in a browser) can be asking too, and its answers arrive
         // here as well: only the answer to our own request moves the queue on.
         guard settings.apply(answer), let request = pending.first, answer.starts(with: request) else { return }
-        silent = false
         pending.removeFirst()
         loaded = loaded || pending.isEmpty
         sendNext()
@@ -116,14 +132,20 @@ final class ControllerLink {
     /// The timer's tick, see `init`. Apart from it only to keep `init` short.
     private func tick() {
         guard NSApp.isActive, device != nil else { return }
-        if pending.isEmpty {
-            pending = [ControllerSettings.requests[0]]
-            sendNext()
-        } else if silent {
-            loaded = false
+        if !loaded {
             refresh()
+            return
         }
-        silent = true
+        if pending.isEmpty {
+            // The charge, and the triggers' ranges: the receiver answers the first by itself
+            // while the controller sleeps, but not the second.
+            pending = [ControllerSettings.requests[0], ControllerSettings.requests[2]]
+        }
+        // A request still first here lost its answer while another program's answers kept the
+        // deadline from running out: ask again. A change moves on by itself.
+        if pending.first?.first == 0x12 {
+            sendNext()
+        }
     }
 
     /// Asks for every setting again, one request at a time: the next one goes out when the
@@ -141,8 +163,6 @@ final class ControllerLink {
     /// Sends changes to the controller, has it save them, sends `after` and reads everything
     /// back. With no changes there is no save: `after` alone goes out, or nothing, a plain refresh.
     func write(_ changes: [[UInt8]], after: [[UInt8]] = []) {
-        // A new ask gets a full tick of the timer to be answered.
-        silent = false
         // Changes still waiting to go out stay in the queue; requests are simply asked again.
         let unsent = pending.prefix { $0.first != 0x12 }
         let saved = (changes.isEmpty ? [] : changes + [ControllerSettings.save]) + after
@@ -174,6 +194,21 @@ final class ControllerLink {
                 if pending.first == request {
                     pending.removeFirst()
                     sendNext()
+                }
+            }
+        } else if deadline == nil {
+            // An answer takes about 10 ms. None at all within a second: the controller is off,
+            // asleep or out of reach. Its settings go off the screen, so that nothing is changed
+            // there that it does not get; the changes made in that second are dropped, and what
+            // it really has is read once it is back.
+            // ponytail: one lost answer already counts as gone, until the timer's next tick; ask
+            // a second time first if the screen is ever seen to blink.
+            deadline = Task {
+                try? await Task.sleep(for: .seconds(1))
+                if !Task.isCancelled {
+                    deadline = nil
+                    loaded = false
+                    pending = []
                 }
             }
         }
