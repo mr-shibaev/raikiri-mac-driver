@@ -22,7 +22,7 @@ configs:
   AppStore: release
 settings:
   base:
-    MARKETING_VERSION: "1.0.0"
+    MARKETING_VERSION: "1.0.1"
     # Taken from the environment when the Makefile generates the project. Passing it on the
     # xcodebuild command line instead breaks the embed step: it then looks for ".driver.dext".
     BUNDLE_ID_PREFIX: ${BUNDLE_ID_PREFIX}

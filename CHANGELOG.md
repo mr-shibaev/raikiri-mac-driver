@@ -3,7 +3,7 @@
 Versions follow [Semantic Versioning](https://semver.org). The version is `MARKETING_VERSION`
 in `project.yml`, and a release is the commit tagged `v<version>`.
 
-## Unreleased
+## 1.0.1 - 2026-12-29
 
 ### Fixed
 

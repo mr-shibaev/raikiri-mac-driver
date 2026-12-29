@@ -21,7 +21,7 @@ The app that installs the driver also changes the controller's own settings:
 
 ## Status
 
-Version 1.0.0; changes are listed in [CHANGELOG.md](CHANGELOG.md). There is no ready-made
+Version 1.0.1; changes are listed in [CHANGELOG.md](CHANGELOG.md). There is no ready-made
 download: you build and sign it yourself.
 
 | What | State |
