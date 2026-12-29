@@ -430,8 +430,8 @@ With `--times` every button line carries its wall-clock time, to compare with an
 | `make format` | reformat C, C++ and Swift sources |
 | `make compdb` | write `compile_commands.json` for clangd, CLion and clang-tidy |
 | `make clean` | remove `build/` and the generated Xcode project |
-| `make github-runner-stop` | stop CI's runner on this Mac until the next login; jobs wait meanwhile |
-| `make github-runner-start` | start it again |
+| `make github-runner-start` | start CI's runner on this Mac |
+| `make github-runner-stop` | stop it, also across logins; jobs wait meanwhile |
 
 `make lint` also needs `brew install llvm swiftlint`; clang-format and swift-format ship with
 Xcode. Every build treats warnings as errors and runs the Clang static analyzer.

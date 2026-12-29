@@ -102,13 +102,14 @@ install:
 clean:
 	rm -rf build Raikiri.xcodeproj
 
-# The GitHub Actions runner that CI's jobs run on (see .github/workflows/ci.yml), installed as
-# a service of this user. While it is stopped the jobs wait in GitHub's queue; it starts again
-# by itself at the next login.
+# The GitHub Actions runner that CI's jobs run on (see .github/workflows/ci.yml). It runs as a
+# service of this user, which exists only between these two commands: a service left
+# installed would start the runner at every login. While it is stopped the jobs wait in
+# GitHub's queue. `.service` is the file the runner keeps while its service is installed.
 RUNNER_DIR ?= $(HOME)/actions-runner
 
 github-runner-start:
-	cd $(RUNNER_DIR) && ./svc.sh start
+	cd $(RUNNER_DIR) && { test -f .service || ./svc.sh install; } && ./svc.sh start
 
 github-runner-stop:
-	cd $(RUNNER_DIR) && ./svc.sh stop
+	cd $(RUNNER_DIR) && ./svc.sh uninstall
